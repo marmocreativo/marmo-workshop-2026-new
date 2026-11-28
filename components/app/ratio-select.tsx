@@ -19,11 +19,14 @@ export function RatioSelect({
   onChange,
   ratios,
   onOpenChange,
+  locked,
 }: {
   value: string;
   onChange: (ratio: string) => void;
   ratios: string[];
   onOpenChange?: (open: boolean) => void;
+  /** Proporciones que el plan actual no permite con este modelo (se muestran con candado). */
+  locked?: (ratio: string) => boolean;
 }) {
   const fixed = ratios.length === 0;
   return (
@@ -36,7 +39,7 @@ export function RatioSelect({
       disabled={fixed}
       options={[
         { value: "auto", label: fixed ? "Original" : "Auto", sub: "Como tu foto", icon: <RatioIcon ratio="auto" /> },
-        ...ratios.map((r) => ({ value: r, label: r, icon: <RatioIcon ratio={r} /> })),
+        ...ratios.map((r) => ({ value: r, label: r, sub: locked?.(r) ? "🔒 Planes de pago" : undefined, locked: locked?.(r), icon: <RatioIcon ratio={r} /> })),
       ]}
     />
   );

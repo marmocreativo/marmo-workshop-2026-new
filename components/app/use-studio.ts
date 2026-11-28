@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { instructionsPopup, noTokensPopup, toast } from "@/lib/alerts";
 import { api, fileUrl, jsonBody, resizeImage } from "@/lib/client";
 import { useRouter } from "next/navigation";
-import { MODELS, getModel, resolveRatio } from "@/lib/models";
+import { MODELS, getModel, resolveRatio, type ModelDef } from "@/lib/models";
 import { DEFAULT_MODE, allowsCategory, getMode, isMode, type StudioMode } from "@/lib/modes";
 import { FREE_FIRST_MAX_TOKENS, allowedOnFree, tokensFor } from "@/lib/tokens";
 import type { CommunityPreset, Generation, Modifier, Preset } from "@/lib/types";
@@ -75,30 +75,69 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
   const tokenCost = billing && modelDef ? tokensFor(modelDef, ratio, billing.pricing) : null;
   // Tier gratuito: solo modelos económicos.
   const freeTier = !!billing?.account.free && !billing.account.bypass;
+  // El costo puede depender de la proporción (Seedream, GPT Image): cada modelo se evalúa con la proporción que usaría él.
+  const pricing = billing?.pricing;
+  const ratioFor = useCallback((m: ModelDef, choice: string) => (modeDef.ratio ? resolveRatio(m, choice) : "auto"), [modeDef.ratio]);
+  const lockedAt = useCallback((m: ModelDef, r: string) => freeTier && !!pricing && !allowedOnFree(m, r, pricing), [freeTier, pricing]);
+  // Proporción usable con ese modelo: la elegida si se puede; si no, "auto" o la primera permitida (null = ninguna).
+  const allowedRatio = useCallback(
+    (m: ModelDef, choice: string) => [choice, "auto", ...m.ratios].find((r) => !lockedAt(m, ratioFor(m, r))) ?? null,
+    [lockedAt, ratioFor],
+  );
+  // Bloqueado = no se puede usar con ninguna proporción.
   const modelLocked = useCallback(
     (id: string) => {
       const m = getModel(id);
-      return freeTier && !!m && !!billing && !allowedOnFree(m, ratio, billing.pricing);
+      return !!m && allowedRatio(m, "auto") === null;
     },
-    [freeTier, billing, ratio],
+    [allowedRatio],
   );
+  const ratioLocked = useCallback((r: string) => !!modelDef && lockedAt(modelDef, ratioFor(modelDef, r)), [modelDef, lockedAt, ratioFor]);
   const pickModel = useCallback(
     (id: string) => {
-      if (modelLocked(id)) {
+      const m = getModel(id);
+      if (!m) return;
+      const r = allowedRatio(m, ratioChoice);
+      if (r === null) {
         toast.message("Ese modelo es de los planes de pago. Mejora tu plan en Cuenta para usarlo.");
         return;
       }
       setModel(id);
+      if (r !== ratioChoice) {
+        setRatio(r);
+        toast.message(`Con tu plan, ${m.label} se usa en proporción ${r === "auto" ? "Auto" : r}.`);
+      }
     },
-    [modelLocked],
+    [allowedRatio, ratioChoice],
   );
-  // Si el modelo elegido quedó bloqueado (p. ej. al cargar el saldo), se cambia al primero permitido.
+  const pickRatio = useCallback(
+    (r: string) => {
+      if (ratioLocked(r)) {
+        toast.message("Esa proporción es de los planes de pago con este modelo. Mejora tu plan en Cuenta para usarla.");
+        return;
+      }
+      setRatio(r);
+    },
+    [ratioLocked],
+  );
+  // Si la combinación quedó bloqueada (p. ej. al cargar el saldo o al reutilizar), primero se ajusta la proporción
+  // y solo si el modelo no sirve con ninguna se cambia al primero permitido. Siempre termina en un estado válido.
   useEffect(() => {
-    if (!modelLocked(model)) return;
-    const ok = MODELS.find((m) => !modelLocked(m.id));
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (ok) setModel(ok.id);
-  }, [model, modelLocked]);
+    if (!modelDef || !lockedAt(modelDef, ratio)) return;
+    const r = allowedRatio(modelDef, ratioChoice);
+    if (r !== null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRatio(r);
+      return;
+    }
+    for (const m of MODELS) {
+      const ok = allowedRatio(m, ratioChoice);
+      if (ok === null) continue;
+      setModel(m.id);
+      setRatio(ok);
+      return;
+    }
+  }, [modelDef, ratio, ratioChoice, lockedAt, allowedRatio]);
   // Primera generación del tutorial: gratis con modelos estándar (el servidor decide; aquí solo se refleja).
   const freeFirst = !!billing?.account.freeFirst && tokenCost !== null && tokenCost <= FREE_FIRST_MAX_TOKENS;
   const canAfford = !billing || billing.account.bypass || freeFirst || (tokenCost !== null && billing.account.tokens >= tokenCost);
@@ -637,7 +676,8 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     freeFirst,
     canAfford,
     ratio,
-    setRatio,
+    setRatio: pickRatio,
+    ratioLocked,
     busy,
     pending,
     fresh,
