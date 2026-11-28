@@ -16,9 +16,11 @@ export function GalleryPanel({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <header className="flex h-8 items-center">
+      <header className="flex h-8 shrink-0 items-center">
         <h2 className="text-lg font-semibold tracking-tight">Galería</h2>
       </header>
+      {/* Anuncio fijo arriba, fuera del scroll y con alto fijo para que no empuje la columna. */}
+      <AdSlot slot={AD_SLOTS.gallery} height={100} className="shrink-0 rounded-2xl" />
       <ul className="grid min-h-0 flex-1 grid-cols-2 content-start gap-2 overflow-y-auto">
         {Array.from({ length: s.pending }, (_, i) => (
           <li
@@ -29,11 +31,6 @@ export function GalleryPanel({
             Generando…
           </li>
         ))}
-        {s.gens.length > 0 && (
-          <li className="col-span-2">
-            <AdSlot slot={AD_SLOTS.gallery} />
-          </li>
-        )}
         {s.gens.length === 0 && !s.busy && (
           <li className="col-span-2 py-16 text-center text-sm text-muted-foreground">
             Tus resultados aparecerán aquí.

@@ -8,13 +8,14 @@ import { StudioCanvas } from "./studio-canvas";
 import type { StudioState } from "./use-studio";
 
 const RESULT_HINT = "¡Tu resultado! Ciérralo para seguir.";
-const panel = "flex min-h-0 flex-col rounded-3xl border bg-card p-4";
+const panel = "flex min-h-0 flex-col overflow-hidden rounded-3xl border bg-card p-4";
 
 export function StudioDesktop({ s }: { s: StudioState }) {
   return (
-    <div className="flex h-[calc(100dvh-2.5rem)] flex-col gap-3">
+    // Alto fijo de pantalla: los controles se quedan quietos y solo hacen scroll las listas y grids de cada columna.
+    <div className="flex h-[calc(100dvh-2.5rem)] flex-col gap-3 overflow-hidden">
     <ModeSwitcher s={s} />
-    <div className="grid min-h-0 flex-1 grid-cols-[21rem_minmax(0,1fr)_22rem] gap-4 xl:grid-cols-[24rem_minmax(0,1fr)_28rem]">
+    <div className="grid min-h-0 flex-1 grid-cols-[21rem_minmax(0,1fr)_22rem] grid-rows-[minmax(0,1fr)] gap-4 xl:grid-cols-[24rem_minmax(0,1fr)_28rem]">
       <section className={panel} data-tour="library">
         <LibraryPanel s={s} />
       </section>

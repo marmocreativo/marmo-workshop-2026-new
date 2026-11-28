@@ -65,7 +65,7 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
 
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-3", className)}>
-      <header className="flex h-8 items-center justify-between">
+      <header className="flex h-8 shrink-0 items-center justify-between">
         <h2 className="text-lg font-semibold tracking-tight">Biblioteca</h2>
         {tab === "presets" && (
           <Button variant="outline" size="sm" disabled={!canSavePreset} onClick={() => setSaveOpen(true)}>
@@ -74,7 +74,7 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
         )}
       </header>
 
-      <div className={cn("grid gap-1 rounded-xl bg-muted p-1 text-sm font-medium", tabs.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+      <div className={cn("grid shrink-0 gap-1 rounded-xl bg-muted p-1 text-sm font-medium", tabs.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
         {tabs.map(([k, label]) => (
           <button
             key={k}
@@ -113,70 +113,75 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
       )}
 
       {tab === "presets" && (
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-2">
-          {s.tour.step === "preset" && (
-            <p className="rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">
-              {modeCommunity.length > 0 || s.modePresets.length > 0 ? "Toca un preset" : "Elige un modificador en Modificadores"}
-            </p>
-          )}
-          {/* Copiar desde imagen: analiza una foto y crea un preset optimizado para este modo. */}
-          <input
-            ref={copyRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (!f) return;
-              setCopying(true);
-              await s.presetFromImage(f);
-              setCopying(false);
-            }}
-          />
-          <button
-            type="button"
-            disabled={copying}
-            onClick={() => copyRef.current?.click()}
-            title={`Elige una foto: se analiza y se crea un preset de ${s.modeDef.label} con su estilo (cuesta tokens de análisis)`}
-            className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 text-sm font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-60"
-          >
-            {copying ? <Loader2 className="size-5 animate-spin" /> : <ScanLine className="size-5" />}
-            {copying ? "Analizando imagen…" : "Copiar desde imagen"}
-          </button>
-          <PresetCards
-            presets={s.modePresets}
-            activeId={s.appliedPresetId}
-            results={s.presetResults}
-            onFavorite={s.togglePresetFavorite}
-            onApply={(p) => {
-              s.applyPreset(p);
-              onClose?.();
-            }}
-            onDelete={s.deletePreset}
-            onTogglePublic={(p) => s.setPresetPublic(p.id, !p.is_public)}
-          />
-          {modeCommunity.length > 0 && (
-            <section className="space-y-2">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase">De la comunidad</h3>
-              <CommunityPresetCards
-                presets={modeCommunity}
-                onUse={async (p) => {
-                  await s.applyCommunityPreset(p);
-                  onClose?.();
-                }}
-              />
-            </section>
-          )}
-          <div className="flex justify-center border-t pt-3">
-            <PresetTransfer mode={s.mode} onImported={s.refresh} />
+        <>
+          {/* Solo la lista de presets hace scroll; las acciones quedan fijas abajo. */}
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-2">
+            {s.tour.step === "preset" && (
+              <p className="rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">
+                {modeCommunity.length > 0 || s.modePresets.length > 0 ? "Toca un preset" : "Elige un modificador en Modificadores"}
+              </p>
+            )}
+            <PresetCards
+              presets={s.modePresets}
+              activeId={s.appliedPresetId}
+              results={s.presetResults}
+              onFavorite={s.togglePresetFavorite}
+              onApply={(p) => {
+                s.applyPreset(p);
+                onClose?.();
+              }}
+              onDelete={s.deletePreset}
+              onTogglePublic={(p) => s.setPresetPublic(p.id, !p.is_public)}
+            />
+            {modeCommunity.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase">De la comunidad</h3>
+                <CommunityPresetCards
+                  presets={modeCommunity}
+                  onUse={async (p) => {
+                    await s.applyCommunityPreset(p);
+                    onClose?.();
+                  }}
+                />
+              </section>
+            )}
           </div>
-        </div>
+          <div className="flex shrink-0 flex-col gap-2 border-t pt-3">
+            {/* Copiar desde imagen: analiza una foto y crea un preset optimizado para este modo. */}
+            <input
+              ref={copyRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                setCopying(true);
+                await s.presetFromImage(f);
+                setCopying(false);
+              }}
+            />
+            <button
+              type="button"
+              disabled={copying}
+              onClick={() => copyRef.current?.click()}
+              title={`Elige una foto: se analiza y se crea un preset de ${s.modeDef.label} con su estilo (cuesta tokens de análisis)`}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 text-sm font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-60"
+            >
+              {copying ? <Loader2 className="size-5 animate-spin" /> : <ScanLine className="size-5" />}
+              {copying ? "Analizando imagen…" : "Copiar desde imagen"}
+            </button>
+            <div className="flex justify-center">
+              <PresetTransfer mode={s.mode} onImported={s.refresh} />
+            </div>
+          </div>
+        </>
       )}
 
       {tab === "images" && (
         <>
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex shrink-0 items-center justify-between text-xs">
             <span className="text-muted-foreground">{trash ? "Referencias eliminadas" : "Referencias y resultados anteriores"}</span>
             {(trash || trashCount > 0) && (
               <button type="button" onClick={() => setTrash((t) => !t)} className="flex items-center gap-1 font-medium text-primary">
