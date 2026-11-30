@@ -2,15 +2,15 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { getUser } from "@/lib/auth";
-import { isFreeUser } from "@/lib/free-tier";
+import { hasFreeLimits } from "@/lib/free-tier";
 
 const ADSENSE_CLIENT = "ca-pub-6316196480784999";
 
-// AdSense: visitantes sin sesión y usuarios del tier gratuito. Quien paga (suscripción o compra) no ve anuncios.
+// AdSense: visitantes sin sesión y usuarios del tier gratuito. Quien paga (o el administrador exentó) no ve anuncios.
 async function showAds() {
   if (process.env.NODE_ENV !== "production") return false;
   const user = await getUser();
-  return !user || (await isFreeUser(user));
+  return !user || (await hasFreeLimits(user));
 }
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });

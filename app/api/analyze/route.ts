@@ -6,6 +6,8 @@ import { getPricing, refundUsage, spendTokens } from "@/lib/billing";
 import { query, uid } from "@/lib/db";
 import { allowsCategory, getMode, isMode, type StudioMode } from "@/lib/modes";
 import type { Category } from "@/lib/types";
+import { applyWordFilters, wordFiltersPrompt } from "@/lib/word-filters";
+import { getWordFilters } from "@/lib/word-filters-db";
 
 export const maxDuration = 60;
 
@@ -67,9 +69,13 @@ export const POST = handle(async (req: Request) => {
 
   async function analyze(file: File) {
   // Solo las categorías que usa el modo (p. ej. Filtro no analiza ropa ni pose).
-  const categories = (await query<Category>("SELECT id,slug,name,sort FROM categories WHERE user_id=? ORDER BY sort", [user.id])).filter((c) =>
-    allowsCategory(mode, c.slug),
-  );
+  const [allCategories, filters] = await Promise.all([
+    query<Category>("SELECT id,slug,name,sort FROM categories WHERE user_id=? ORDER BY sort", [user.id]),
+    getWordFilters(),
+  ]);
+  const categories = allCategories.filter((c) => allowsCategory(mode, c.slug));
+  // Palabras prohibidas y sustituciones (panel de administración): se piden a la IA y además se limpian del resultado.
+  const filterRules = wordFiltersPrompt(filters);
   const catList = categories.map((c) => `- ${c.slug}: ${c.name}`).join("\n");
   const toneList = categories
     .filter((c) => TONES[c.slug])
@@ -87,7 +93,8 @@ Reglas:
 - Una descripción por categoría que aplique a la imagen; omite las que no se vean.
 - Cada texto en español, concreto y visual (40 palabras máximo), usable como instrucción de edición. Usa terminología profesional, no descripciones genéricas.
 - NO describas la identidad, nombre ni rasgos faciales de las personas.
-${toneList ? `\nRegistro de redacción por categoría (cada una tiene su propio tono; en las demás usa un lenguaje visual claro y concreto):\n${toneList}` : ""}`;
+${filterRules ? `${filterRules}
+` : ""}${toneList ? `\nRegistro de redacción por categoría (cada una tiene su propio tono; en las demás usa un lenguaje visual claro y concreto):\n${toneList}` : ""}`;
 
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const res = await ai.models.generateContent({
@@ -113,10 +120,11 @@ ${toneList ? `\nRegistro de redacción por categoría (cada una tiene su propio 
 
   const bySlug = new Map(categories.map((c) => [c.slug, c]));
   const items = Array.isArray(parsed) ? parsed : parsed.items;
-  const name = Array.isArray(parsed) ? "" : (parsed.name ?? "").trim().slice(0, 60);
+  const name = applyWordFilters(Array.isArray(parsed) ? "" : (parsed.name ?? ""), filters).slice(0, 60);
   const suggestions = items
-    .filter((s) => bySlug.has(s.category) && s.text.trim())
-    .map((s) => ({ categoryId: bySlug.get(s.category)!.id, text: s.text.trim() }));
+    .map((s) => ({ ...s, text: applyWordFilters(s.text, filters) }))
+    .filter((s) => bySlug.has(s.category) && s.text)
+    .map((s) => ({ categoryId: bySlug.get(s.category)!.id, text: s.text }));
   return Response.json({ suggestions, name, mode: mode.id, tokensSpent: charged });
   }
 });

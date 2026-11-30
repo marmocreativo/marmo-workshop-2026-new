@@ -76,7 +76,7 @@ export const POST = handle(async (req: Request) => {
   // Tier gratuito: solo modelos económicos, y se aplica el relleno diario antes de cobrar.
   if (!billingBypass()) {
     const isFree = await isFreeUser(user);
-    if (isFree && !allowedOnFree(model, ratio, pricing))
+    if (isFree && !user.free_unlocked && !allowedOnFree(model, ratio, pricing))
       throw new HttpError(402, `${model.label} es parte de los planes de pago. Elige un modelo económico o mejora tu plan en Cuenta.`);
     await applyDailyFree(user, pricing, isFree);
   }

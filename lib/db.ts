@@ -91,8 +91,10 @@ const MIGRATIONS = [
   "ALTER TABLE presets ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0",
   // Preset con el que se hizo la generación (para mostrar sus resultados en la tarjeta).
   "ALTER TABLE generations ADD COLUMN preset_id TEXT",
+  // Exención manual del administrador: sin límites del tier gratuito (modelos y anuncios) aunque no pague.
+  "ALTER TABLE users ADD COLUMN free_unlocked INTEGER NOT NULL DEFAULT 0",
 ];
-const DB_VERSION = 19; // súbelo al agregar migraciones para que el servidor en caliente las aplique
+const DB_VERSION = 20; // súbelo al agregar migraciones para que el servidor en caliente las aplique
 
 const g = globalThis as unknown as { __db?: Client; __dbReady?: Promise<unknown>; __dbVer?: number };
 

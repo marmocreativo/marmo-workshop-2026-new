@@ -10,6 +10,15 @@ export async function isFreeUser(user: Pick<User, "id" | "sub_status">) {
   return !paid;
 }
 
+/**
+ * ¿Aplican los límites del tier gratuito (solo modelos económicos y anuncios)? No, si el administrador lo exentó a mano.
+ * El relleno diario de tokens sigue dependiendo solo de isFreeUser: la exención quita límites, no beneficios.
+ */
+export async function hasFreeLimits(user: Pick<User, "id" | "sub_status" | "free_unlocked">) {
+  if (user.free_unlocked) return false;
+  return isFreeUser(user);
+}
+
 /** Día calendario en la Ciudad de México (la regeneración ocurre a medianoche local). */
 const todayMx = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
 

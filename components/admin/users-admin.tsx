@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Minus, Plus, RotateCcw, Search } from "lucide-react";
+import { Loader2, LockOpen, Minus, Plus, RotateCcw, Search } from "lucide-react";
 import { confirmAction, toast } from "@/lib/alerts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ type AdminUser = {
   plan_id: string | null;
   sub_status: string | null;
   created_at: number;
+  free_unlocked: number;
 };
 type Detail = {
   user: AdminUser & { sub_period_end: number | null; cancel_at_period_end: number; onboarded: number };
@@ -36,6 +37,7 @@ const LEDGER_LABEL: Record<string, string> = {
   refund_revoke: "Reembolso (tokens revocados)",
   admin_adjust: "Ajuste de administrador",
   signup_bonus: "Bono de bienvenida",
+  daily_free: "Tokens gratis del día",
 };
 const STATUS_LABEL: Record<string, string> = { paid: "Pagado", partially_refunded: "Reembolso parcial", refunded: "Reembolsado" };
 
@@ -100,6 +102,7 @@ export function UsersAdmin() {
                 <p className="truncate font-medium">{u.email}</p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   {u.role === "admin" && <Badge>Admin</Badge>}
+                  {!!u.free_unlocked && <Badge variant="secondary">Sin límites</Badge>}
                   {u.plan_id ? `Plan ${u.plan_id}` : "Sin plan"}
                   {u.sub_status && ` · ${u.sub_status}`} · alta {new Date(u.created_at).toLocaleDateString("es-MX")}
                 </p>
@@ -143,7 +146,10 @@ export function UsersAdmin() {
               <tr key={u.id} onClick={() => setOpenId(u.id)} className="cursor-pointer hover:bg-muted/40">
                 <td className="max-w-80 truncate px-4 py-2.5 font-medium">{u.email}</td>
                 <td className="px-4 py-2.5">{u.role === "admin" ? <Badge>Admin</Badge> : <span className="text-muted-foreground">Usuario</span>}</td>
-                <td className="px-4 py-2.5">{u.plan_id ?? <span className="text-muted-foreground">Gratis</span>}</td>
+                <td className="px-4 py-2.5">
+                  {u.plan_id ?? <span className="text-muted-foreground">Gratis</span>}
+                  {!u.plan_id && !!u.free_unlocked && <Badge variant="secondary" className="ml-2">Sin límites</Badge>}
+                </td>
                 <td className="px-4 py-2.5 text-muted-foreground">{u.sub_status ?? "—"}</td>
                 <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{new Date(u.created_at).toLocaleDateString("es-MX")}</td>
                 <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatTokens(u.tokens)}</td>
@@ -275,6 +281,39 @@ function UserDialog({ id, onClose, onChanged }: { id: string | null; onClose: ()
               <p className="text-xs text-muted-foreground">Saldo actual</p>
               <p className="text-3xl font-semibold">{formatTokens(d.user.tokens)} <span className="text-base font-normal text-muted-foreground">tokens</span></p>
             </div>
+
+            <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-4">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-sm font-semibold">Límites del tier gratuito</h3>
+                <p className="text-xs text-muted-foreground">
+                  {d.user.free_unlocked
+                    ? "Exento: puede usar todos los modelos y no ve anuncios, aunque no pague."
+                    : "Normal: si no paga, solo usa modelos económicos y ve anuncios."}{" "}
+                  Los tokens se siguen cobrando igual.
+                </p>
+              </div>
+              <Button
+                variant={d.user.free_unlocked ? "outline" : "default"}
+                size="sm"
+                disabled={busy === "free"}
+                onClick={async () => {
+                  setBusy("free");
+                  try {
+                    await api(`/api/admin/users/${d.user.id}`, { method: "PATCH", body: jsonBody({ freeUnlocked: !d.user.free_unlocked }) });
+                    toast.success(d.user.free_unlocked ? "Límites restablecidos" : "Límites del tier gratuito quitados");
+                    await load(d.user.id);
+                    onChanged();
+                  } catch (e) {
+                    toast.error((e as Error).message);
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+              >
+                {busy === "free" ? <Loader2 className="animate-spin" /> : <LockOpen />}
+                {d.user.free_unlocked ? "Restablecer límites" : "Quitar límites"}
+              </Button>
+            </section>
 
             <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-4">
               <div>
