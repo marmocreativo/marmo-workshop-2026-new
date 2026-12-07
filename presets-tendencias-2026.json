@@ -1,0 +1,881 @@
+{
+  "type": "marmo-workshop/presets",
+  "version": 1,
+  "presets": [
+    {
+      "name": "Figura de acción en blíster",
+      "mode": "ocio",
+      "free_text": "La persona convertida en figura de acción coleccionable dentro de su empaque de juguetería. El rostro, el peinado y la ropa de la figura son los de la persona y se reconocen. A los lados, accesorios pequeños relacionados con su estilo o sus gustos.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Figura de acción de plástico brillante dentro de un empaque blíster transparente con cartón impreso y etiqueta con su nombre"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Iluminación de estudio fotográfico con softbox"
+        },
+        {
+          "category": "encuadre",
+          "category_name": "Encuadre",
+          "text": "Toma frontal del empaque completo, centrado"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Detalle macro nítido con fondo ligeramente desenfocado"
+        }
+      ]
+    },
+    {
+      "name": "Mini figura chibi coleccionable",
+      "mode": "ocio",
+      "free_text": "La persona como figura chibi de vinil: cabeza grande, cuerpo pequeño y acabado mate. Conserva su peinado, los colores de su ropa y su expresión. La figura está sobre una base redonda color pastel encima de un escritorio ordenado.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Figura coleccionable estilo chibi de vinil, proporciones tiernas"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Escritorio con pantalla y libros, fondo desenfocado"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz natural suave de ventana"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Macro con poca profundidad de campo"
+        }
+      ]
+    },
+    {
+      "name": "Cámara desechable de los 90",
+      "mode": "ocio",
+      "free_text": "Foto espontánea como si se hubiera tomado con una cámara desechable en los años noventa. Imperfecta a propósito: nada de piel retocada.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Instantánea casual de cámara desechable de película"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Flash directo de cámara compacta"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Grano de película visible, fugas de luz y ligero desenfoque"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Colores desvaídos y cálidos de rollo revelado, contraste suave"
+        }
+      ]
+    },
+    {
+      "name": "Fiesta Y2K con flash",
+      "mode": "ocio",
+      "free_text": "Foto de fiesta de mediados de los 2000 en una casa: flash frontal que sobreexpone un poco la piel, fecha naranja en la esquina inferior derecha y estilo de cámara digital compacta de la época.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Foto de cámara digital compacta de 2004"
+        },
+        {
+          "category": "outfit",
+          "category_name": "Outfit",
+          "text": "Ropa de la época: mezclilla de tiro bajo, top brillante o playera gráfica"
+        },
+        {
+          "category": "accesorios",
+          "category_name": "Accesorios",
+          "text": "Pinzas de mariposa en el cabello y accesorios plásticos de colores"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Sala o recámara con luces de fiesta y gente al fondo"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Tono frío de flash, ligera aberración cromática y baja resolución"
+        }
+      ]
+    },
+    {
+      "name": "Viaje en el tiempo: Tokio 80s",
+      "mode": "ocio",
+      "free_text": "La persona caminando por una calle de Tokio de noche en los años ochenta, con lluvia y letreros de neón. Su ropa se adapta a la época. Se siente como fotograma de película.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Fotograma de clip cinematográfico"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Calle mojada de Tokio en los 80 con letreros de neón reflejados en el piso"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz de neón en tonos magenta y azul"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Lente anamórfico con destellos horizontales y niebla ligera"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Gradación teal y naranja, grano de película de 35 mm"
+        }
+      ]
+    },
+    {
+      "name": "Póster de película indie",
+      "mode": "ocio",
+      "free_text": "Póster vertical de película de cine independiente con la persona como protagonista, centrada y mirando a cámara. Título inventado en tipografía elegante, fecha de estreno y bloque de créditos pequeño abajo. Sin logotipos de estudios reales.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Póster de cine con diseño gráfico profesional"
+        },
+        {
+          "category": "encuadre",
+          "category_name": "Encuadre",
+          "text": "Retrato centrado con espacio arriba para el título"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Claroscuro dramático con sombras profundas"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Paleta limitada de dos colores con textura de impresión"
+        }
+      ]
+    },
+    {
+      "name": "Anuario escolar de los 80",
+      "mode": "ocio",
+      "free_text": "Retrato de anuario escolar de los años ochenta con el peinado, la ropa y el acabado fotográfico de la época.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Retrato de anuario escolar de estudio"
+        },
+        {
+          "category": "cabello",
+          "category_name": "Cabello",
+          "text": "Cabello con volumen y capas, peinado de los 80"
+        },
+        {
+          "category": "outfit",
+          "category_name": "Outfit",
+          "text": "Suéter o chaleco tejido sobre camisa de cuello"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Fondo de estudio liso color rosa empolvado con difuminado"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Foco suave y colores desvaídos de foto impresa antigua"
+        }
+      ]
+    },
+    {
+      "name": "Scrapbook de recuerdos",
+      "mode": "ocio",
+      "free_text": "Página de álbum hecho a mano con la foto de la persona en varias tomas recortadas, como diario de recuerdos.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Collage tipo scrapbook visto desde arriba"
+        },
+        {
+          "category": "accesorios",
+          "category_name": "Accesorios",
+          "text": "Cinta washi, marcos de foto instantánea, notas a mano, stickers y flores secas"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Papel vintage color pastel con bordes rasgados"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz natural suave de ventana"
+        }
+      ]
+    },
+    {
+      "name": "Mascota convertida en persona",
+      "mode": "ocio",
+      "free_text": "Convierte a la mascota de la foto en una persona en retrato de estudio. El color del pelaje se vuelve su color de cabello, la ropa repite el patrón del pelaje, y conserva el color de ojos, la expresión y un detalle sutil del animal.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Retrato editorial de estudio"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Iluminación de estudio fotográfico con softbox"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Poca profundidad de campo, fondo liso desenfocado"
+        }
+      ]
+    },
+    {
+      "name": "Abrazo con tu yo de niño",
+      "mode": "ocio",
+      "free_text": "Foto instantánea donde la persona abraza con cariño a una versión de sí misma de niña o niño. Los dos comparten rasgos para que se note que son la misma persona.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Foto instantánea con marco blanco"
+        },
+        {
+          "category": "pose-accion",
+          "category_name": "Pose / acción",
+          "text": "Abrazo cálido, sonriendo, mejillas juntas"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz natural suave de ventana"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Colores cálidos y ligeramente desvaídos"
+        }
+      ]
+    },
+    {
+      "name": "Caricatura 3D de tu profesión",
+      "mode": "ocio",
+      "free_text": "Caricatura 3D de la persona con la cabeza grande y el cuerpo pequeño, rodeada de objetos de su profesión o pasatiempo. Expresión exagerada y divertida, pero el rostro se reconoce.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Personaje 3D estilo película animada familiar, render suave"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Escenario de su lugar de trabajo en miniatura"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Iluminación de estudio suave y colorida"
+        }
+      ]
+    },
+    {
+      "name": "Cuarto isométrico en miniatura",
+      "mode": "ocio",
+      "free_text": "La persona como figura pequeña dentro de un cuarto isométrico en miniatura decorado con sus cosas favoritas, como diorama visto desde arriba en diagonal.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Diorama isométrico 3D en miniatura"
+        },
+        {
+          "category": "encuadre",
+          "category_name": "Encuadre",
+          "text": "Vista isométrica desde arriba a 45 grados"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz cálida interior con lámpara pequeña"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Colores pastel suaves y limpios"
+        }
+      ]
+    },
+    {
+      "name": "Película imperfecta 35 mm",
+      "mode": "filtro",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Grano de película de 35 mm y halación suave en las luces"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Colores desvaídos y cálidos, negros lavados, piel con textura natural sin suavizado"
+        }
+      ]
+    },
+    {
+      "name": "Hora dorada",
+      "mode": "filtro",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Hora dorada con luz cálida lateral y contraluz en el cabello"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Destello solar suave entrando por un lado"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Tonos dorados cálidos y sombras suaves"
+        }
+      ]
+    },
+    {
+      "name": "Cine teal y naranja",
+      "mode": "filtro",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Gradación cinematográfica teal y naranja: piel cálida, sombras frías"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Viñeta sutil y ligero grano"
+        }
+      ]
+    },
+    {
+      "name": "Blanco y negro editorial",
+      "mode": "filtro",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz direccional con sombras definidas"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Blanco y negro de alto contraste con grano fino"
+        }
+      ]
+    },
+    {
+      "name": "Mate melancólico",
+      "mode": "filtro",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Acabado mate desaturado, verdes apagados y sombras profundas"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Grano fino"
+        }
+      ]
+    },
+    {
+      "name": "Mi cara real, mejor luz",
+      "mode": "filtro",
+      "free_text": "Solo mejora la luz y ordena el fondo. Piel con textura natural, sin efecto belleza ni suavizado.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz natural suave y pareja que favorece el rostro"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Fondo limpio y ordenado, ligeramente desenfocado"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Color natural y balanceado"
+        }
+      ]
+    },
+    {
+      "name": "Catálogo fondo blanco",
+      "mode": "producto",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Fondo blanco puro sin costuras"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Iluminación de estudio fotográfico con softbox, sombra suave de contacto"
+        },
+        {
+          "category": "encuadre",
+          "category_name": "Encuadre",
+          "text": "Producto centrado con espacio alrededor"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Color fiel y nitidez alta, lista para tienda en línea"
+        }
+      ]
+    },
+    {
+      "name": "Sol con sombras de hojas",
+      "mode": "producto",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Sol directo de la tarde filtrado por hojas, sombras moteadas"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Superficie de piedra clara con pared lisa en tono arena"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Tonos cálidos y naturales"
+        }
+      ]
+    },
+    {
+      "name": "Levitando con ingredientes",
+      "mode": "producto",
+      "free_text": "El producto flota en el aire con sus ingredientes o elementos relacionados flotando alrededor, como suspendidos en el tiempo.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Fondo liso de color que combina con el producto"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz de estudio con reflejos limpios y contraluz suave"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Gotas y partículas congeladas en el aire, alta velocidad"
+        }
+      ]
+    },
+    {
+      "name": "Podio minimalista pastel",
+      "mode": "producto",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Podio cilíndrico y formas geométricas en tonos pastel"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz suave de estudio con sombras largas y limpias"
+        },
+        {
+          "category": "encuadre",
+          "category_name": "Encuadre",
+          "text": "Producto sobre el podio, toma frontal ligeramente baja"
+        }
+      ]
+    },
+    {
+      "name": "Flash directo editorial",
+      "mode": "producto",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Flash directo duro con sombra marcada detrás del producto"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Fondo de color saturado"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Alto contraste, estilo revista de moda"
+        }
+      ]
+    },
+    {
+      "name": "Platillo en mesa rústica",
+      "mode": "producto",
+      "free_text": "Para comida: el platillo recién servido, con un poco de vapor y un solo punto focal.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Mesa de madera rústica con servilleta de lino e ingredientes sueltos"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz natural lateral de ventana"
+        },
+        {
+          "category": "encuadre",
+          "category_name": "Encuadre",
+          "text": "Ángulo de 45 grados con espacio negativo"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Poca profundidad de campo, fondo desenfocado"
+        }
+      ]
+    },
+    {
+      "name": "Headshot de creador",
+      "mode": "pro",
+      "free_text": "Retrato cuadrado listo para foto de perfil.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Retrato profesional de cabeza y hombros"
+        },
+        {
+          "category": "outfit",
+          "category_name": "Outfit",
+          "text": "Ropa moderna smart casual en tonos neutros"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Fondo liso neutro gris claro"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Iluminación de estudio fotográfico con softbox"
+        },
+        {
+          "category": "encuadre",
+          "category_name": "Encuadre",
+          "text": "Encuadre cerrado de hombros hacia arriba, mirada a cámara"
+        }
+      ]
+    },
+    {
+      "name": "Moda en movimiento",
+      "mode": "pro",
+      "free_text": "El sujeto queda totalmente nítido; solo el fondo lleva el barrido de movimiento.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Fotografía editorial de revista de moda"
+        },
+        {
+          "category": "pose-accion",
+          "category_name": "Pose / acción",
+          "text": "Caminando con paso firme hacia la cámara"
+        },
+        {
+          "category": "efectos-de-lente",
+          "category_name": "Efectos de lente",
+          "text": "Barrido horizontal de velocidad y estelas de luz en el fondo"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Alto contraste con energía de película de acción"
+        }
+      ]
+    },
+    {
+      "name": "Cine negro de los 50",
+      "mode": "pro",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Fotograma de película de cine negro"
+        },
+        {
+          "category": "outfit",
+          "category_name": "Outfit",
+          "text": "Gabardina y sombrero de los años cincuenta"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Callejón de ciudad con humo y faroles"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Claroscuro dramático con luz a través de persianas"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Blanco y negro de alto contraste con grano"
+        }
+      ]
+    },
+    {
+      "name": "Playa con sol en la piel",
+      "mode": "pro",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Fotografía de estilo de vida en vacaciones"
+        },
+        {
+          "category": "outfit",
+          "category_name": "Outfit",
+          "text": "Ropa ligera de lino en tonos claros"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Playa de arena suave con el mar desenfocado"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Hora dorada con luz cálida lateral"
+        }
+      ]
+    },
+    {
+      "name": "Retrato de viaje",
+      "mode": "pro",
+      "free_text": "Retrato de viaje frente a un monumento famoso a elegir (cámbialo en el texto), de día y con luz cálida.",
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Fotografía de viaje espontánea"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Monumento famoso al fondo, ligeramente desenfocado"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Luz de día cálida"
+        },
+        {
+          "category": "pose-accion",
+          "category_name": "Pose / acción",
+          "text": "De pie, postura relajada, mirando a cámara"
+        }
+      ]
+    },
+    {
+      "name": "Flash editorial de revista",
+      "mode": "pro",
+      "free_text": null,
+      "instructions": null,
+      "favorite": false,
+      "cover": null,
+      "materials": [],
+      "modifiers": [
+        {
+          "category": "tipo-de-imagen",
+          "category_name": "Tipo de imagen",
+          "text": "Fotografía editorial de revista de moda"
+        },
+        {
+          "category": "iluminacion",
+          "category_name": "Iluminación",
+          "text": "Flash directo duro con sombra marcada"
+        },
+        {
+          "category": "fondo-escena",
+          "category_name": "Fondo / escena",
+          "text": "Pared lisa de color intenso"
+        },
+        {
+          "category": "postproduccion",
+          "category_name": "Postproducción",
+          "text": "Colores saturados y contraste alto"
+        }
+      ]
+    }
+  ]
+}
