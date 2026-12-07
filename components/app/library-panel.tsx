@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Loader2, PenLine, ScanLine, Trash2, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { api, fileUrl } from "@/lib/client";
+import { api, thumbUrl } from "@/lib/client";
 import type { CommunityPreset } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ModifierEditor } from "./modifier-editor";
@@ -127,8 +127,8 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
               results={s.presetResults}
               onFavorite={s.togglePresetFavorite}
               onApply={(p) => {
-                s.applyPreset(p);
-                onClose?.();
+                // Tocar el preset ya aplicado lo deselecciona (y no cierra el panel).
+                if (s.togglePreset(p)) onClose?.();
               }}
               onDelete={s.deletePreset}
               onTogglePublic={(p) => s.setPresetPublic(p.id, !p.is_public)}
@@ -214,7 +214,7 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
                     className="relative block aspect-square w-full overflow-hidden rounded-xl border bg-muted"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={fileUrl(u.file)} alt="" loading="lazy" className={cn("size-full object-cover", trash && "opacity-60")} />
+                    <img src={thumbUrl(u.file)} alt="" loading="lazy" className={cn("size-full object-cover", trash && "opacity-60")} />
                     <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[10px] text-white opacity-0 group-hover:opacity-100">
                       {u.kind}
                     </span>

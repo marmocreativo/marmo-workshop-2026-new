@@ -20,7 +20,7 @@ export type Modifier = {
 
 export type CommunityModifier = { id: string; text: string; category: string; usage_count: number };
 
-export type GenerationModifier = { modifier_id: string; text: string };
+export type GenerationModifier = { modifier_id: string; text: string; /** Slug de la categoría (para su icono). */ category_slug?: string | null };
 
 export type Generation = {
   id: string;
@@ -39,8 +39,10 @@ export type Generation = {
   result_file: string | null;
   status: "processing" | "done" | "error";
   error: string | null;
-  /** Preset aplicado al generarla (si lo hubo). */
+  /** Preset aplicado al generarla (si lo hubo). "" = el usuario quitó la relación con el preset. */
   preset_id?: string | null;
+  /** Modo del Studio con el que se generó. */
+  mode?: string | null;
   created_at: number;
   modifiers: GenerationModifier[];
 };

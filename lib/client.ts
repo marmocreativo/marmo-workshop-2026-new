@@ -11,6 +11,8 @@ export async function api<T = unknown>(url: string, init?: RequestInit): Promise
 
 export const jsonBody = (v: unknown) => JSON.stringify(v);
 export const fileUrl = (name: string) => `/api/files/${encodeURIComponent(name)}`;
+/** Miniatura (WebP, máx. 512 px) para grillas y tarjetas; los videos usan el archivo original. */
+export const thumbUrl = (name: string) => (/\.(jpe?g|png|webp)$/i.test(name) ? `${fileUrl(name)}?thumb=1` : fileUrl(name));
 
 // Reduce fotos de celular (varios MB) a un JPEG de máx. 2048px antes de subirlas.
 export async function resizeImage(file: File, max = 2048): Promise<File> {

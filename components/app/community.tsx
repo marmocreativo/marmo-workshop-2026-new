@@ -7,7 +7,7 @@ import { toast } from "@/lib/alerts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, fileUrl } from "@/lib/client";
+import { api, thumbUrl } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { CommunityModifier, CommunityPreset, Generation } from "@/lib/types";
 import { GenerationLightbox } from "./generation-lightbox";
@@ -102,7 +102,7 @@ export function Community() {
             >
               {p.ref_file ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={fileUrl(p.ref_file)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+                <img src={thumbUrl(p.ref_file)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
               ) : (
                 <Bookmark className="absolute top-1/2 left-1/2 size-10 -translate-x-1/2 -translate-y-1/2 text-muted-foreground/40" />
               )}
@@ -133,12 +133,12 @@ export function Community() {
             >
               {g.kind === "video" ? (
                 <>
-                  <video src={fileUrl(g.result_file!)} muted playsInline preload="metadata" className="size-full object-cover" />
+                  <video src={thumbUrl(g.result_file!)} muted playsInline preload="metadata" className="size-full object-cover" />
                   <Play className="absolute top-2 right-2 size-5 fill-white text-white drop-shadow" />
                 </>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={fileUrl(g.result_file!)} alt="" loading="lazy" className="size-full object-cover" />
+                <img src={thumbUrl(g.result_file!)} alt="" loading="lazy" className="size-full object-cover" />
               )}
             </button>
           ))}
@@ -194,7 +194,7 @@ export function Community() {
               </DialogHeader>
               {preset.ref_file && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={fileUrl(preset.ref_file)} alt="" className="mx-auto aspect-square w-full max-w-xs rounded-2xl object-cover" />
+                <img src={thumbUrl(preset.ref_file)} alt="" className="mx-auto aspect-square w-full max-w-xs rounded-2xl object-cover" />
               )}
               <ul className="space-y-1.5">
                 {preset.modifiers.map((m, i) => (

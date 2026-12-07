@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bookmark, ChevronLeft, ChevronRight, Copy, Download, Globe, Lock, Recycle, Trash2 } from "lucide-react";
+import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Globe, Lock, Recycle, Trash2 } from "lucide-react";
 import { confirmAction, toast } from "@/lib/alerts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { fileUrl } from "@/lib/client";
+import { fileUrl, thumbUrl } from "@/lib/client";
 import { MODELS } from "@/lib/models";
+import { MODES, isMode, type StudioMode } from "@/lib/modes";
+import { cn } from "@/lib/utils";
+import { CategoryIcon } from "./category-icon";
 import type { Generation } from "@/lib/types";
 import type { ReusePart } from "./use-studio";
 
@@ -19,8 +22,14 @@ type Props = {
   onDelete: (id: string) => Promise<void> | void;
   onReuse?: (g: Generation, parts: ReusePart[]) => void;
   onModifierClick?: (modifierId: string) => void;
-  /** Guarda los modificadores y el prompt manual del resultado como preset (su imagen es la portada). */
-  onSavePreset?: (g: Generation, name: string) => Promise<void>;
+  /** Texto de ayuda sobre qué hace tocar un modificador (p. ej. agregarlo a la edición). */
+  modifierHint?: string;
+  /** Modificadores que ya están en la edición actual (se marcan con palomita). */
+  activeModifierIds?: Set<string>;
+  /** Guarda los modificadores y el prompt manual del resultado como preset (su imagen es la portada) en el modo elegido. */
+  onSavePreset?: (g: Generation, name: string, mode: StudioMode) => Promise<void>;
+  /** Modo que se propone al guardar como preset (si el resultado no tiene uno). */
+  defaultPresetMode?: StudioMode;
   /** Cambia la visibilidad pública del resultado o de su referencia. */
   onVisibility?: (g: Generation, patch: { isPublic?: boolean; sourcePublic?: boolean }) => void;
   /** Vista de comunidad (resultado ajeno): sin borrar, reutilizar ni privacidad. */
@@ -39,16 +48,25 @@ const REUSE: { parts: ReusePart[]; label: string }[] = [
   { parts: ["model"], label: "Modelo" },
 ];
 
-// Botón que se despliega en un campo de nombre para guardar el resultado como preset.
-function SavePresetRow({ g, onSave }: { g: Generation; onSave: (g: Generation, name: string) => Promise<void> }) {
+// Botón que se despliega en un campo de nombre y un selector de modo para guardar el resultado como preset.
+function SavePresetRow({
+  g,
+  onSave,
+  defaultMode,
+}: {
+  g: Generation;
+  onSave: (g: Generation, name: string, mode: StudioMode) => Promise<void>;
+  defaultMode: StudioMode;
+}) {
   const [name, setName] = useState<string | null>(null);
+  const [mode, setMode] = useState<StudioMode>(isMode(g.mode) ? g.mode : defaultMode);
   const [busy, setBusy] = useState(false);
 
   async function submit() {
     if (!name?.trim()) return;
     setBusy(true);
     try {
-      await onSave(g, name.trim());
+      await onSave(g, name.trim(), mode);
       setName(null);
     } catch (e) {
       toast.error((e as Error).message);
@@ -65,19 +83,39 @@ function SavePresetRow({ g, onSave }: { g: Generation; onSave: (g: Generation, n
     );
   }
   return (
-    <div className="flex gap-2">
-      <Input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        maxLength={60}
-        placeholder="Nombre del preset"
-        autoFocus
-        className="h-10 flex-1 text-base"
-        onKeyDown={(e) => e.key === "Enter" && !busy && submit()}
-      />
-      <Button className="h-10" disabled={busy || !name.trim()} onClick={submit}>
-        Guardar
-      </Button>
+    <div className="space-y-2 rounded-2xl border p-3">
+      <p className="text-xs font-semibold text-muted-foreground uppercase">Guardar en</p>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="radiogroup" aria-label="Modo del preset">
+        {MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            role="radio"
+            aria-checked={mode === m.id}
+            onClick={() => setMode(m.id)}
+            className={cn(
+              "h-9 rounded-lg border text-sm font-medium transition-colors",
+              mode === m.id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+            )}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          placeholder="Nombre del preset"
+          autoFocus
+          className="h-10 flex-1 text-base"
+          onKeyDown={(e) => e.key === "Enter" && !busy && submit()}
+        />
+        <Button className="h-10" disabled={busy || !name.trim()} onClick={submit}>
+          Guardar
+        </Button>
+      </div>
     </div>
   );
 }
@@ -89,7 +127,10 @@ export function GenerationLightbox({
   onDelete,
   onReuse,
   onModifierClick,
+  modifierHint,
+  activeModifierIds,
   onSavePreset,
+  defaultPresetMode = "pro",
   onVisibility,
   readOnly,
   footer,
@@ -97,6 +138,9 @@ export function GenerationLightbox({
 }: Props) {
   const index = items.findIndex((g) => g.id === openId);
   const g = index >= 0 ? items[index] : null;
+  // Prompt y modificadores van plegados; se guardan por resultado para que al cambiar de imagen vuelvan a plegarse.
+  const [promptOpen, setPromptOpen] = useState<string | null>(null);
+  const [modsOpen, setModsOpen] = useState<string | null>(null);
 
   const go = (delta: number) => {
     const next = items[index + delta];
@@ -179,7 +223,7 @@ export function GenerationLightbox({
                   <h3 className="text-xs font-semibold text-muted-foreground uppercase">Imagen de referencia</h3>
                   <a href={fileUrl(g.source_file)} target="_blank" rel="noreferrer" className="block w-fit">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={fileUrl(g.source_file)} alt="Referencia" className="h-28 rounded-xl border object-cover" />
+                    <img src={thumbUrl(g.source_file)} alt="Referencia" className="h-28 rounded-xl border object-cover" />
                   </a>
                 </section>
               )}
@@ -195,26 +239,58 @@ export function GenerationLightbox({
                     <Copy className="size-3" /> Copiar
                   </button>
                 </div>
-                <p className="rounded-xl bg-muted p-3 text-sm whitespace-pre-wrap">{g.prompt}</p>
+                <div className="rounded-xl bg-muted p-3 text-sm">
+                  <p className={cn("whitespace-pre-wrap", promptOpen !== g.id && "line-clamp-3")}>{g.prompt}</p>
+                  {g.prompt.length > 160 && (
+                    <button
+                      type="button"
+                      onClick={() => setPromptOpen(promptOpen === g.id ? null : g.id)}
+                      className="mt-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      {promptOpen === g.id ? "Ver menos" : "Leer más"}
+                    </button>
+                  )}
+                </div>
               </section>
 
               {g.modifiers.length > 0 && (
                 <section className="space-y-2">
-                  <h3 className="text-xs font-semibold text-muted-foreground uppercase">Modificadores</h3>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {g.modifiers.map((m) => (
-                      <li key={m.modifier_id}>
-                        <button
-                          type="button"
-                          disabled={!onModifierClick}
-                          onClick={() => onModifierClick?.(m.modifier_id)}
-                          className="rounded-full bg-primary/15 px-3 py-1.5 text-left text-xs text-primary disabled:cursor-default"
-                        >
-                          {m.text}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <button
+                    type="button"
+                    aria-expanded={modsOpen === g.id}
+                    onClick={() => setModsOpen(modsOpen === g.id ? null : g.id)}
+                    className="flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold text-muted-foreground uppercase hover:bg-muted"
+                  >
+                    Modificadores ({g.modifiers.length})
+                    <ChevronDown className={cn("size-4 transition-transform", modsOpen === g.id && "rotate-180")} />
+                  </button>
+                  {modsOpen === g.id && (
+                    <>
+                      {modifierHint && onModifierClick && <p className="text-xs text-muted-foreground">{modifierHint}</p>}
+                      <ul className="space-y-1.5">
+                        {g.modifiers.map((m) => {
+                          const on = activeModifierIds?.has(m.modifier_id);
+                          return (
+                            <li key={m.modifier_id}>
+                              <button
+                                type="button"
+                                disabled={!onModifierClick}
+                                onClick={() => onModifierClick?.(m.modifier_id)}
+                                className={cn(
+                                  "flex w-full items-start gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors disabled:cursor-default",
+                                  on ? "bg-primary text-primary-foreground" : "bg-primary/10 text-foreground enabled:hover:bg-primary/20",
+                                )}
+                              >
+                                <CategoryIcon slug={m.category_slug} className={cn("mt-0.5 size-4 shrink-0", !on && "text-primary")} />
+                                <span className="min-w-0 flex-1">{m.text}</span>
+                                {on && <Check className="mt-0.5 size-4 shrink-0" aria-label="Ya en la edición" />}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </>
+                  )}
                 </section>
               )}
 
@@ -248,7 +324,7 @@ export function GenerationLightbox({
               )}
 
               {onSavePreset && !readOnly && g.result_file && g.kind === "image" && (g.modifiers.length > 0 || g.free_text) && (
-                <SavePresetRow key={g.id} g={g} onSave={onSavePreset} />
+                <SavePresetRow key={g.id} g={g} onSave={onSavePreset} defaultMode={defaultPresetMode} />
               )}
 
               {onReuse && !readOnly && (

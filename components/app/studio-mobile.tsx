@@ -81,7 +81,11 @@ export function StudioMobile({ s }: { s: StudioState }) {
         onOpenChange={s.setOpenId}
         onDelete={s.deleteGen}
         onReuse={s.reuse}
-        onSavePreset={(g, name) => s.savePresetFromGeneration(g.id, name)}
+        onSavePreset={(g, name, mode) => s.savePresetFromGeneration(g.id, name, mode)}
+        defaultPresetMode={s.mode}
+        onModifierClick={s.addModifier}
+        activeModifierIds={s.selected}
+        modifierHint="Toca uno para agregarlo a tu edición actual."
         onVisibility={s.setVisibility}
         banner={s.tour.step === "result" ? "¡Tu resultado! Ciérralo para seguir." : undefined}
       />

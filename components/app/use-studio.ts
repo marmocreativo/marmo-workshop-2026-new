@@ -188,14 +188,20 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     return () => document.removeEventListener("paste", onPaste);
   }, []);
 
+  // Cualquier cambio manual a los modificadores deja de corresponder al preset aplicado: se deselecciona.
+  const editSelected = useCallback((next: Set<string> | ((s: Set<string>) => Set<string>)) => {
+    setSelected(next);
+    setAppliedPresetId(null);
+  }, []);
+
   const toggle = useCallback(
     (id: string) =>
-      setSelected((s) => {
+      editSelected((s) => {
         const n = new Set(s);
         if (!n.delete(id)) n.add(id);
         return n;
       }),
-    [],
+    [editSelected],
   );
 
   // Tras guardar modificadores nuevos (p. ej. del análisis de una imagen), los recarga y los aplica a la foto.
@@ -204,10 +210,10 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
       await library.refresh();
       if (!created?.length) return;
       // replace: los nuevos sustituyen a los modificadores elegidos; si no, se suman.
-      if (opts?.replace) setSelected(new Set(created.map((m) => m.id)));
-      else setSelected((s) => new Set([...s, ...created.map((m) => m.id)]));
+      if (opts?.replace) editSelected(new Set(created.map((m) => m.id)));
+      else editSelected((s) => new Set([...s, ...created.map((m) => m.id)]));
     },
-    [library],
+    [library, editSelected],
   );
 
   const maxMaterials = modeDef.materials ? (getModel(model) ?? MODELS[0]).maxMaterials : 0;
@@ -256,7 +262,8 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
             g.result_file &&
             g.kind === "image" &&
             (g.preset_id === p.id ||
-              (!g.preset_id && key && g.modifiers.map((m) => m.modifier_id).sort().join(",") === key && (g.free_text ?? "") === (p.free_text ?? ""))),
+              // preset_id "" = el usuario quitó la relación: ya no se adivina por modificadores.
+              (g.preset_id == null && key && g.modifiers.map((m) => m.modifier_id).sort().join(",") === key && (g.free_text ?? "") === (p.free_text ?? ""))),
         )
         .slice(0, 8)
         .map((g) => g.result_file!);
@@ -480,6 +487,33 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     else toast.success(`Preset "${p.name}" aplicado`);
   }
 
+  // Volver a tocar el preset aplicado lo deselecciona y limpia lo que había puesto.
+  function togglePreset(p: Preset) {
+    if (appliedPresetId !== p.id) {
+      applyPreset(p);
+      return true;
+    }
+    setSelected(new Set());
+    setAppliedPresetId(null);
+    setFreeText("");
+    if (p.materials?.length) {
+      setMaterials([]);
+      setRoles([]);
+    }
+    toast.message(`Preset "${p.name}" quitado`);
+    return false;
+  }
+
+  // Agrega a la edición actual un modificador de un resultado (diálogo de la galería).
+  function addModifier(id: string) {
+    const m = library.modifiers.find((x) => x.id === id);
+    if (!m) return toast.message("Ese modificador ya no está en tu biblioteca");
+    if (!modeModifiers.some((x) => x.id === id)) return toast.message(`Ese modificador no se usa en el modo ${modeDef.label}`);
+    if (selected.has(id)) return toast.message("Ya está en la edición");
+    editSelected((s) => new Set([...s, id]));
+    toast.success("Modificador agregado a la edición");
+  }
+
   async function savePreset(name: string, withImage: boolean, instructions = "") {
     const form = new FormData();
     form.set("name", name);
@@ -536,11 +570,11 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     }
   }
 
-  async function savePresetFromGeneration(generationId: string, name: string) {
+  async function savePresetFromGeneration(generationId: string, name: string, presetMode: StudioMode = mode) {
     const form = new FormData();
     form.set("name", name);
     form.set("generationId", generationId);
-    form.set("mode", mode);
+    form.set("mode", presetMode);
     await api("/api/presets", { method: "POST", body: form });
     await library.refresh();
     toast.success("Preset guardado");
@@ -600,7 +634,7 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     if (parts.includes("modifiers")) {
       const alive = new Set(library.modifiers.map((m) => m.id));
       const ids = g.modifiers.map((m) => m.modifier_id).filter((id) => alive.has(id));
-      setSelected(new Set(ids));
+      editSelected(new Set(ids));
       if (ids.length < g.modifiers.length) toast.message("Algunos modificadores ya no están en tu biblioteca");
     }
     if (parts.includes("text")) setFreeText(g.free_text ?? "");
@@ -654,8 +688,9 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     setImage,
     preview,
     selected,
-    setSelected,
+    setSelected: editSelected,
     toggle,
+    addModifier,
     applyCreated,
     clearSelected,
     chosen,
@@ -692,6 +727,7 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     setVisibility,
     reuse,
     applyPreset,
+    togglePreset,
     applyCommunityPreset,
     savePreset,
     savePresetFromGeneration,

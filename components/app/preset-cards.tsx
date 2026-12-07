@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { fileUrl } from "@/lib/client";
+import { thumbUrl } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { CommunityPreset, Preset } from "@/lib/types";
 
@@ -32,7 +32,7 @@ export function ResultsPopover({ h }: { h: Hover }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img
             key={f}
-            src={fileUrl(f)}
+            src={thumbUrl(f)}
             alt=""
             className={cn("absolute inset-0 size-full object-cover transition-opacity duration-500", k === i ? "opacity-100" : "opacity-0")}
           />
@@ -92,7 +92,7 @@ export function Card({
       >
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={fileUrl(cover)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          <img src={thumbUrl(cover)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105" />
         ) : (
           <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-white/15 [&_svg]:size-12">{fallback ?? <Bookmark />}</span>
         )}

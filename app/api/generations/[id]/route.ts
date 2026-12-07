@@ -7,6 +7,7 @@ const patchSchema = z.object({
   sourceDeleted: z.boolean().optional(), // borrado suave de la referencia (se puede restaurar)
   isPublic: z.boolean().optional(), // resultado visible para la comunidad
   sourcePublic: z.boolean().optional(), // imagen de referencia visible para la comunidad
+  unlinkPreset: z.literal(true).optional(), // quita la relación con su preset ("" = ya no se adivina por modificadores)
 });
 
 export const PATCH = handle(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -14,9 +15,10 @@ export const PATCH = handle(async (req: Request, { params }: { params: Promise<{
   const { id } = await params;
   const body = patchSchema.safeParse(await req.json().catch(() => ({})));
   if (!body.success) throw new HttpError(400, "Datos inválidos");
-  const { sourceDeleted, isPublic, sourcePublic } = body.data;
+  const { sourceDeleted, isPublic, sourcePublic, unlinkPreset } = body.data;
   const sets: string[] = [];
   const args: (number | null)[] = [];
+  if (unlinkPreset) sets.push("preset_id=''");
   if (sourceDeleted !== undefined) {
     sets.push("source_deleted_at=?");
     args.push(sourceDeleted ? Date.now() : null);

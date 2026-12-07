@@ -2,7 +2,7 @@
 
 import { AD_SLOTS, AdSlot } from "./ad-slot";
 import { Play, Sparkles } from "lucide-react";
-import { fileUrl } from "@/lib/client";
+import { thumbUrl } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { StudioState } from "./use-studio";
 
@@ -59,7 +59,7 @@ export function GalleryPanel({
                 g.kind === "video" ? (
                   <>
                     <video
-                      src={fileUrl(g.result_file)}
+                      src={thumbUrl(g.result_file)}
                       muted
                       playsInline
                       preload="metadata"
@@ -70,7 +70,7 @@ export function GalleryPanel({
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={fileUrl(g.result_file)}
+                    src={thumbUrl(g.result_file)}
                     alt=""
                     loading="lazy"
                     className="size-full object-cover"

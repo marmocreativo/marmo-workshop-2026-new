@@ -6,7 +6,7 @@ import { toast } from "@/lib/alerts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, fileUrl } from "@/lib/client";
+import { api, fileUrl, thumbUrl } from "@/lib/client";
 
 export type ContentTab = "generations" | "modifiers" | "presets";
 type Counts = { generations: number; modifiers: number; presets: number };
@@ -54,7 +54,7 @@ function Thumb({ file, label, video }: { file: string | null; label: string; vid
         </span>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={fileUrl(file)} alt={label} loading="lazy" className="size-full object-cover" />
+        <img src={thumbUrl(file)} alt={label} loading="lazy" className="size-full object-cover" />
       )}
       <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">{label}</span>
     </a>

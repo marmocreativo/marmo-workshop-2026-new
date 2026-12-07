@@ -18,7 +18,7 @@ import { confirmAction, toast } from "@/lib/alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, fileUrl, jsonBody } from "@/lib/client";
+import { api, fileUrl, thumbUrl, jsonBody } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { Modifier, Preset } from "@/lib/types";
 import { CategorySelect } from "./category-select";
@@ -228,7 +228,7 @@ export function Library() {
                     {p.ref_file ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={fileUrl(p.ref_file)}
+                        src={thumbUrl(p.ref_file)}
                         alt=""
                         loading="lazy"
                         className="size-full object-cover"
@@ -292,6 +292,12 @@ export function Library() {
                         <Lock className="size-3.5" />
                       )}
                     </button>
+                    <Link
+                      href={`/galeria?preset=${p.id}`}
+                      className="flex h-8 items-center gap-1 rounded-md px-2 hover:bg-muted"
+                    >
+                      <Images className="size-3.5" /> Resultados
+                    </Link>
                     <Link
                       href={`/studio?preset=${p.id}`}
                       className="flex h-8 items-center gap-1 rounded-md px-2 font-medium text-primary hover:bg-muted"
@@ -418,7 +424,7 @@ export function Library() {
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={fileUrl(m.origin_file)}
+                          src={thumbUrl(m.origin_file)}
                           alt="Imagen de origen"
                           loading="lazy"
                           className="size-full object-cover"
@@ -443,7 +449,7 @@ export function Library() {
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
-                                  src={fileUrl(f)}
+                                  src={thumbUrl(f)}
                                   alt="Resultado"
                                   loading="lazy"
                                   className="size-full object-cover"
