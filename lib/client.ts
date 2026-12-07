@@ -10,6 +10,23 @@ export async function api<T = unknown>(url: string, init?: RequestInit): Promise
 }
 
 export const jsonBody = (v: unknown) => JSON.stringify(v);
+
+/** Acción en lote: aplica `fn` a cada id (de 4 en 4) y devuelve cuáles salieron bien y cuántos fallaron. */
+export async function runBatch(ids: string[], fn: (id: string) => Promise<unknown>, concurrency = 4) {
+  const done: string[] = [];
+  let failed = 0;
+  for (let i = 0; i < ids.length; i += concurrency) {
+    await Promise.all(
+      ids.slice(i, i + concurrency).map((id) =>
+        fn(id).then(
+          () => void done.push(id),
+          () => void failed++,
+        ),
+      ),
+    );
+  }
+  return { done, failed };
+}
 export const fileUrl = (name: string) => `/api/files/${encodeURIComponent(name)}`;
 /** Miniatura (WebP, máx. 512 px) para grillas y tarjetas; los videos usan el archivo original. */
 export const thumbUrl = (name: string) => (/\.(jpe?g|png|webp)$/i.test(name) ? `${fileUrl(name)}?thumb=1` : fileUrl(name));

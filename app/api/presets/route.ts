@@ -4,6 +4,7 @@ import { one, query, run, uid } from "@/lib/db";
 import { readStored, saveFile } from "@/lib/storage";
 import { parseRoleList, parseRoleMap, roleMapOf } from "@/lib/material-roles";
 import { isMode, presetMode } from "@/lib/modes";
+import { MOD_KEY_SQL, belongsToPreset } from "@/lib/preset-results";
 import type { Preset } from "@/lib/types";
 
 type Row = Omit<Preset, "modifier_ids" | "materials" | "mode" | "material_roles"> & {
@@ -27,8 +28,25 @@ export const GET = handle(async () => {
     "SELECT id,name,free_text,instructions,materials,ref_file,modifier_ids,mode,material_roles,favorite,is_public,created_at FROM presets WHERE user_id=? ORDER BY favorite DESC, created_at DESC LIMIT 200",
     [user.id],
   );
-  return Response.json({ presets: rows.map(parse) });
+  const presets = rows.map(parse);
+  // Resultados (imágenes) de cada preset: los más recientes como miniaturas y el total.
+  const gens = presets.length
+    ? await query<{ id: string; result_file: string; preset_id: string | null; free_text: string | null; mod_key: string | null }>(
+        `SELECT g.id,g.result_file,g.preset_id,g.free_text,${MOD_KEY_SQL} AS mod_key FROM generations g
+         WHERE g.user_id=? AND g.status='done' AND g.kind='image' AND g.result_file IS NOT NULL
+         ORDER BY g.created_at DESC`,
+        [user.id],
+      )
+    : [];
+  return Response.json({
+    presets: presets.map((p) => {
+      const mine = gens.filter((g) => belongsToPreset(g, p));
+      return { ...p, result_count: mine.length, results: mine.slice(0, RESULTS_PER_PRESET).map((g) => ({ id: g.id, file: g.result_file })) };
+    }),
+  });
 });
+
+const RESULTS_PER_PRESET = 8;
 
 const fields = z.object({
   name: z.string().trim().min(1).max(60),

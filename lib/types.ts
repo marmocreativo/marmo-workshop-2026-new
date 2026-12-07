@@ -67,6 +67,9 @@ export type Preset = {
   /** 1 = visible para la comunidad (otros pueden guardarlo en su biblioteca). */
   is_public: number;
   created_at: number;
+  /** Resultados más recientes hechos con el preset (miniaturas) y cuántos son en total. */
+  results?: { id: string; file: string }[];
+  result_count?: number;
 };
 
 export type CommunityPreset = {

@@ -6,6 +6,7 @@ import {
   Bookmark,
   Globe,
   Images,
+  Loader2,
   Lock,
   Pencil,
   Plus,
@@ -13,24 +14,45 @@ import {
   Star,
   Trash2,
   Wand2,
+  X,
 } from "lucide-react";
 import { confirmAction, toast } from "@/lib/alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, fileUrl, thumbUrl, jsonBody } from "@/lib/client";
+import { api, fileUrl, jsonBody, runBatch, thumbUrl } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { Modifier, Preset } from "@/lib/types";
 import { CategorySelect } from "./category-select";
 import { ModifierEditor } from "./modifier-editor";
 import { PresetEditor } from "./preset-editor";
 import { PresetTransfer } from "./preset-transfer";
+import {
+  SelectBox,
+  SelectToggle,
+  SelectionBar,
+  useSelection,
+} from "./selection";
 import { useLibrary } from "./use-library";
+import { usePaged } from "./use-paged";
+
+/** Aviso del resultado de una acción en lote. */
+function report(r: { done: string[]; failed: number }, what: string) {
+  if (r.done.length) toast.success(`${r.done.length} ${what}`);
+  if (r.failed) toast.error(`${r.failed} no se pudieron procesar`);
+}
 
 export function Library() {
   const { categories, modifiers, presets, loading, refresh, setModifiers } =
     useLibrary();
-  const [view, setView] = useState<"mods" | "presets">("mods");
+  // Se abre en Presets; los modificadores se cargan por partes (pueden ser cientos con imágenes).
+  const [view, setViewRaw] = useState<"mods" | "presets">("presets");
+  const sel = useSelection();
+  const [busy, setBusy] = useState(false);
+  const setView = (v: "mods" | "presets") => {
+    sel.stop();
+    setViewRaw(v);
+  };
   const [editingPreset, setEditingPreset] = useState<Preset | null>(null);
   const [tab, setTab] = useState("all");
   const [editorOpen, setEditorOpen] = useState(false);
@@ -49,6 +71,91 @@ export function Library() {
       ? [...filtered].sort((a, b) => b.created_at - a.created_at)
       : filtered;
   }, [modifiers, tab]);
+  const {
+    shown: pagedShown,
+    hasMore: pagedHasMore,
+    more: pagedMore,
+    sentinel: pagedSentinel,
+    total: pagedTotal,
+  } = usePaged(list, tab, 20);
+
+  // ── Acciones en lote ──
+  async function batch(
+    ids: string[],
+    fn: (id: string) => Promise<unknown>,
+    what: string,
+  ) {
+    setBusy(true);
+    const r = await runBatch(ids, fn);
+    setBusy(false);
+    report(r, what);
+    sel.clear();
+    await refresh();
+  }
+  const patchPresets = (ids: string[], body: object, what: string) =>
+    batch(
+      ids,
+      (id) =>
+        api(`/api/presets/${id}`, { method: "PATCH", body: jsonBody(body) }),
+      what,
+    );
+  const patchMods = (ids: string[], body: object, what: string) =>
+    batch(
+      ids,
+      (id) =>
+        api(`/api/modifiers/${id}`, { method: "PATCH", body: jsonBody(body) }),
+      what,
+    );
+  async function deleteMany(ids: string[]) {
+    const isPresets = view === "presets";
+    if (
+      !(await confirmAction(
+        isPresets
+          ? "Se borrarán de tu biblioteca."
+          : "Tus resultados anteriores conservan su registro.",
+        {
+          title: isPresets
+            ? `¿Eliminar ${ids.length} preset${ids.length === 1 ? "" : "s"}?`
+            : `¿Quitar ${ids.length} modificador${ids.length === 1 ? "" : "es"} de tu biblioteca?`,
+          confirmText: isPresets ? "Eliminar" : "Quitar",
+          danger: true,
+        },
+      ))
+    )
+      return;
+    await batch(
+      ids,
+      (id) =>
+        api(`/api/${isPresets ? "presets" : "modifiers"}/${id}`, {
+          method: "DELETE",
+        }),
+      isPresets ? "presets eliminados" : "modificadores quitados",
+    );
+  }
+
+  // Quita la relación entre un resultado y un preset: deja de aparecer en él (el resultado no se borra).
+  async function unlinkResult(p: Preset, generationId: string) {
+    if (
+      !(await confirmAction(
+        "El resultado se conserva en tu galería; solo deja de aparecer en este preset.",
+        {
+          title: `¿Quitar este resultado de "${p.name}"?`,
+          confirmText: "Quitar del preset",
+        },
+      ))
+    )
+      return;
+    try {
+      await api(`/api/generations/${generationId}`, {
+        method: "PATCH",
+        body: jsonBody({ unlinkPreset: true }),
+      });
+      toast.success("Resultado quitado del preset");
+      await refresh();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
 
   async function toggleFav(m: Modifier) {
     const next = m.favorite ? 0 : 1;
@@ -164,17 +271,26 @@ export function Library() {
             {modifiers.length} modificadores · {presets.length} presets
           </p>
         </div>
-        {view === "presets" && <PresetTransfer onImported={refresh} />}
-        {view === "mods" && (
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setEditorOpen(true);
-            }}
-          >
-            <Plus /> Nuevo
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <SelectToggle
+            sel={sel}
+            disabled={
+              loading ||
+              (view === "presets" ? presets.length : list.length) === 0
+            }
+          />
+          {view === "presets" && <PresetTransfer onImported={refresh} />}
+          {view === "mods" && (
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setEditorOpen(true);
+              }}
+            >
+              <Plus /> Nuevo
+            </Button>
+          )}
+        </div>
       </header>
 
       <div
@@ -183,8 +299,8 @@ export function Library() {
       >
         {(
           [
-            ["mods", "Modificadores"],
             ["presets", "Presets"],
+            ["mods", "Modificadores"],
           ] as const
         ).map(([v, label]) => (
           <button
@@ -222,8 +338,22 @@ export function Library() {
               .map((id) => modifiers.find((m) => m.id === id))
               .filter((m): m is Modifier => !!m);
             return (
-              <li key={p.id} className="rounded-xl border bg-card p-3">
+              <li
+                key={p.id}
+                className={cn(
+                  "rounded-xl border bg-card p-3",
+                  sel.ids.has(p.id) && "ring-2 ring-primary",
+                )}
+              >
                 <div className="flex gap-3">
+                  {sel.on && (
+                    <SelectBox
+                      checked={sel.ids.has(p.id)}
+                      onChange={() => sel.toggle(p.id)}
+                      label={`Seleccionar ${p.name}`}
+                      className="mt-1"
+                    />
+                  )}
                   <div className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
                     {p.ref_file ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -263,13 +393,56 @@ export function Library() {
                     )}
                   </div>
                 </div>
-                <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                {(p.results?.length ?? 0) > 0 && (
+                  // Resultados hechos con el preset; la ✕ quita la relación para que deje de aparecer aquí.
+                  <ul className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+                    {p.results!.map((r) => (
+                      <li key={r.id} className="group relative shrink-0">
+                        <Link
+                          href={`/galeria?preset=${p.id}`}
+                          title="Ver resultados de este preset"
+                          className="block size-16 overflow-hidden rounded-xl border bg-muted"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={thumbUrl(r.file)}
+                            alt="Resultado"
+                            loading="lazy"
+                            className="size-full object-cover"
+                          />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => unlinkResult(p, r.id)}
+                          aria-label="Quitar este resultado del preset"
+                          title="Quitar del preset"
+                          className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-black/75 text-white transition-opacity hover:bg-destructive lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                    {(p.result_count ?? 0) > p.results!.length && (
+                      <li className="shrink-0">
+                        <Link
+                          href={`/galeria?preset=${p.id}`}
+                          className="flex size-16 items-center justify-center rounded-xl border bg-muted text-sm font-medium text-muted-foreground hover:text-foreground"
+                        >
+                          +{(p.result_count ?? 0) - p.results!.length}
+                        </Link>
+                      </li>
+                    )}
+                  </ul>
+                )}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <span>
                     {p.modifier_ids.length} modificador
                     {p.modifier_ids.length === 1 ? "" : "es"}
+                    {(p.result_count ?? 0) > 0 &&
+                      ` · ${p.result_count} resultado${p.result_count === 1 ? "" : "s"}`}
                     {p.is_public === 1 && " · público"}
                   </span>
-                  <span className="flex items-center gap-1">
+                  <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
                     <button
                       type="button"
                       aria-label={
@@ -292,12 +465,14 @@ export function Library() {
                         <Lock className="size-3.5" />
                       )}
                     </button>
-                    <Link
-                      href={`/galeria?preset=${p.id}`}
-                      className="flex h-8 items-center gap-1 rounded-md px-2 hover:bg-muted"
-                    >
-                      <Images className="size-3.5" /> Resultados
-                    </Link>
+                    {(p.result_count ?? 0) > 0 && (
+                      <Link
+                        href={`/galeria?preset=${p.id}`}
+                        className="flex h-8 items-center gap-1 rounded-md px-2 hover:bg-muted"
+                      >
+                        <Images className="size-3.5" /> Resultados
+                      </Link>
+                    )}
                     <Link
                       href={`/studio?preset=${p.id}`}
                       className="flex h-8 items-center gap-1 rounded-md px-2 font-medium text-primary hover:bg-muted"
@@ -326,6 +501,62 @@ export function Library() {
             );
           })}
         </ul>
+      )}
+
+      {view === "presets" && (
+        <SelectionBar sel={sel} allIds={presets.map((p) => p.id)} busy={busy}>
+          {busy && <Loader2 className="size-4 animate-spin self-center" />}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !sel.ids.size}
+            onClick={() =>
+              patchPresets(
+                [...sel.ids],
+                { favorite: true },
+                "marcados como favoritos",
+              )
+            }
+          >
+            <Star /> Favoritos
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !sel.ids.size}
+            onClick={() =>
+              patchPresets(
+                [...sel.ids],
+                { isPublic: true },
+                "ahora son públicos",
+              )
+            }
+          >
+            <Globe /> Públicos
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !sel.ids.size}
+            onClick={() =>
+              patchPresets(
+                [...sel.ids],
+                { isPublic: false },
+                "ahora son privados",
+              )
+            }
+          >
+            <Lock /> Privados
+          </Button>
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={busy || !sel.ids.size}
+            onClick={() => deleteMany([...sel.ids])}
+          >
+            <Trash2 /> Eliminar
+          </Button>
+        </SelectionBar>
       )}
 
       {view === "mods" && (
@@ -392,9 +623,22 @@ export function Library() {
                 No hay modificadores en esta vista.
               </li>
             )}
-            {list.map((m) => (
-              <li key={m.id} className="rounded-xl border bg-card p-3">
+            {pagedShown.map((m) => (
+              <li
+                key={m.id}
+                className={cn(
+                  "rounded-xl border bg-card p-3",
+                  sel.ids.has(m.id) && "ring-2 ring-primary",
+                )}
+              >
                 <div className="flex items-start gap-2">
+                  {sel.on && (
+                    <SelectBox
+                      checked={sel.ids.has(m.id)}
+                      onChange={() => sel.toggle(m.id)}
+                      label="Seleccionar modificador"
+                    />
+                  )}
                   <p className="min-w-0 flex-1 text-sm">{m.text}</p>
                   <button
                     type="button"
@@ -462,14 +706,14 @@ export function Library() {
                     )}
                   </div>
                 )}
-                <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <span>
                     {categories.find((c) => c.id === m.category_id)?.name} ·{" "}
                     {m.usage_count} {m.usage_count === 1 ? "uso" : "usos"}
                     {m.parent_id && " · editado"}
                     {m.is_public === 1 && " · público"}
                   </span>
-                  <span className="flex items-center gap-1">
+                  <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
                     {m.usage_count > 0 && (
                       <Link
                         href={`/galeria?modifier=${m.id}`}
@@ -524,6 +768,73 @@ export function Library() {
               </li>
             ))}
           </ul>
+          {!loading && pagedHasMore && (
+            <div
+              ref={pagedSentinel}
+              className="flex flex-col items-center gap-1 pb-4"
+            >
+              <Button variant="outline" onClick={pagedMore}>
+                Mostrar más
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                {pagedShown.length} de {pagedTotal}
+              </span>
+            </div>
+          )}
+
+          <SelectionBar sel={sel} allIds={list.map((m) => m.id)} busy={busy}>
+            {busy && <Loader2 className="size-4 animate-spin self-center" />}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || !sel.ids.size}
+              onClick={() =>
+                patchMods(
+                  [...sel.ids],
+                  { favorite: true },
+                  "marcados como favoritos",
+                )
+              }
+            >
+              <Star /> Favoritos
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || !sel.ids.size}
+              onClick={() =>
+                patchMods(
+                  [...sel.ids],
+                  { isPublic: true },
+                  "ahora son públicos",
+                )
+              }
+            >
+              <Globe /> Públicos
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || !sel.ids.size}
+              onClick={() =>
+                patchMods(
+                  [...sel.ids],
+                  { isPublic: false },
+                  "ahora son privados",
+                )
+              }
+            >
+              <Lock /> Privados
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={busy || !sel.ids.size}
+              onClick={() => deleteMany([...sel.ids])}
+            >
+              <Trash2 /> Quitar
+            </Button>
+          </SelectionBar>
         </>
       )}
 

@@ -1,5 +1,6 @@
 import { HttpError, authed, handle } from "@/lib/api";
 import { one, query } from "@/lib/db";
+import { MOD_KEY_SQL, belongsToPreset } from "@/lib/preset-results";
 import type { Generation } from "@/lib/types";
 
 type Row = Omit<Generation, "modifiers"> & { mod_key?: string | null };
@@ -21,26 +22,15 @@ export const GET = handle(async (req: Request) => {
       [presetId, user.id],
     );
     if (!p) throw new HttpError(404, "Preset no encontrado");
-    // Ligados al preset o, para los anteriores sin liga (preset_id NULL), con exactamente sus modificadores y texto.
-    // preset_id "" significa que el usuario quitó la relación: ya no se adivina.
-    const key = (JSON.parse(p.modifier_ids) as string[]).sort().join(",");
+    const key = { id: presetId, modifier_ids: JSON.parse(p.modifier_ids) as string[], free_text: p.free_text };
     const rows = await query<Row>(
-      `SELECT ${COLS},
-              (SELECT group_concat(modifier_id) FROM (SELECT modifier_id FROM generation_modifiers WHERE generation_id=g.id ORDER BY modifier_id)) AS mod_key
+      `SELECT ${COLS}, ${MOD_KEY_SQL} AS mod_key
        FROM generations g
        WHERE g.user_id=? AND (g.preset_id=? OR g.preset_id IS NULL)
        ORDER BY g.created_at DESC`,
       [user.id, presetId],
     );
-    gens = rows
-      .filter(
-        (g) =>
-          g.preset_id === presetId ||
-          (!!key &&
-            (g.mod_key ?? "") === key &&
-            (g.free_text ?? "") === (p.free_text ?? "")),
-      )
-      .slice(0, 200);
+    gens = rows.filter((g) => belongsToPreset(g, key)).slice(0, 200);
   } else {
     gens = await query<Row>(
       `SELECT ${COLS} FROM generations g

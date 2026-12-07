@@ -10,6 +10,7 @@ import type { Category, Modifier } from "@/lib/types";
 import { CategorySelect } from "./category-select";
 import { CategoryIcon } from "./category-icon";
 import { Card, ResultsPopover, type CardHover } from "./preset-cards";
+import { usePaged } from "./use-paged";
 
 type BrowserProps = {
   categories: Category[];
@@ -53,6 +54,9 @@ export function ModifierBrowser({ categories, modifiers, selected, onToggle, onF
       );
   }, [modifiers, tab, search, selected]);
 
+  // Por partes: con cientos de modificadores (cada uno con imagen) la lista completa tarda en pintar.
+  const { shown: pagedShown, hasMore: pagedHasMore, more: pagedMore, sentinel: pagedSentinel, total: pagedTotal } = usePaged(list, `${tab}|${search.trim()}`, 24);
+
   const catOf = (id: string) => categories.find((c) => c.id === id)?.name ?? "";
 
   return (
@@ -83,7 +87,7 @@ export function ModifierBrowser({ categories, modifiers, selected, onToggle, onF
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-2">
         {list.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Nada por aquí todavía.</p>}
         <ul className="grid grid-cols-2 content-start gap-2">
-          {list.map((m) => {
+          {pagedShown.map((m) => {
             const on = selected.has(m.id);
             const showCat = !!search || ["all", "new", "favs", "top", "applied"].includes(tab);
             const results = [...(m.origin_file ? [m.origin_file] : []), ...(m.thumbs ?? [])].slice(0, 8);
@@ -123,6 +127,13 @@ export function ModifierBrowser({ categories, modifiers, selected, onToggle, onF
             );
           })}
         </ul>
+        {pagedHasMore && (
+          <div ref={pagedSentinel} className="flex justify-center pt-3">
+            <Button variant="outline" size="sm" onClick={pagedMore}>
+              Mostrar más ({pagedTotal - pagedShown.length})
+            </Button>
+          </div>
+        )}
       </div>
       {hover && <ResultsPopover key={hover.name + hover.rect.top} h={hover} />}
     </div>
