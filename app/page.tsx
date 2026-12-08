@@ -105,9 +105,15 @@ function PillsDemo() {
 export default async function Home() {
   const user = await getUser();
   const [plans, packs, pricing] = await Promise.all([listPlans(), listPacks(), getPricing()]);
-  // Imágenes del hero: las que sube el administrador (Admin → Slider del Home). Sin ninguna, la imagen fija.
-  const heroRows = await query<{ id: string }>("SELECT id FROM hero_images WHERE active=1 ORDER BY sort, created_at").catch(() => []);
-  const heroImages = heroRows.map((r) => `/api/public/hero/${r.id}`);
+  // Imágenes del hero: las que sube el administrador (Admin → Slider). Sin ninguna, la imagen fija.
+  // El slider secundario (device "mobile") reemplaza al de escritorio solo en pantallas de menos de 1024 px.
+  const heroRows = await query<{ id: string; device: string }>(
+    "SELECT id, device FROM hero_images WHERE active=1 ORDER BY sort, created_at",
+  ).catch(() => []);
+  const heroUrl = (r: { id: string }) => `/api/public/hero/${r.id}`;
+  const heroImages = heroRows.filter((r) => r.device !== "mobile").map(heroUrl);
+  const mobileHero = heroRows.filter((r) => r.device === "mobile").map(heroUrl);
+  const hasMobile = mobileHero.length > 0;
   const nanoTokens = tokensFor(MODELS[0], "auto", pricing) ?? 1;
   const cta =user ? { href: "/studio", label: "Abrir Studio" } : { href: "/registro", label: "Empezar ahora" };
 
@@ -116,17 +122,24 @@ export default async function Home() {
       {/* HERO */}
       <section id="inicio" className="relative isolate flex min-h-svh flex-col overflow-hidden">
         <div className="absolute inset-0 -z-10">
-          {heroImages.length > 0 ? (
-            <HeroSlider images={heroImages} />
-          ) : (
-            <Image
-              src="/hero.jpg"
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover object-[85%_center]"
-            />
+          <div className={cn("absolute inset-0", hasMobile && "max-lg:hidden")}>
+            {heroImages.length > 0 ? (
+              <HeroSlider images={heroImages} media={hasMobile ? "(min-width: 1024px)" : undefined} />
+            ) : (
+              <Image
+                src="/hero.jpg"
+                alt=""
+                fill
+                priority={!hasMobile}
+                sizes="100vw"
+                className="object-cover object-[85%_center]"
+              />
+            )}
+          </div>
+          {hasMobile && (
+            <div className="absolute inset-0 lg:hidden">
+              <HeroSlider images={mobileHero} media="(max-width: 1023.98px)" position="object-center" />
+            </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-r from-background via-background/20 to-transparent max-lg:hidden" />
           <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-transparent to-background lg:from-background/40" />

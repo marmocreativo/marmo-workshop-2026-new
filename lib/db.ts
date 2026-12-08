@@ -93,8 +93,10 @@ const MIGRATIONS = [
   "ALTER TABLE generations ADD COLUMN preset_id TEXT",
   // Exención manual del administrador: sin límites del tier gratuito (modelos y anuncios) aunque no pague.
   "ALTER TABLE users ADD COLUMN free_unlocked INTEGER NOT NULL DEFAULT 0",
+  // Slider del Home: imágenes de escritorio (las anteriores) o del slider secundario que solo se ve en móvil.
+  "ALTER TABLE hero_images ADD COLUMN device TEXT NOT NULL DEFAULT 'desktop'",
 ];
-const DB_VERSION = 20; // súbelo al agregar migraciones para que el servidor en caliente las aplique
+const DB_VERSION = 21; // súbelo al agregar migraciones para que el servidor en caliente las aplique
 
 const g = globalThis as unknown as { __db?: Client; __dbReady?: Promise<unknown>; __dbVer?: number };
 

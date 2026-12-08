@@ -35,10 +35,22 @@ function blobPath(cx: number, cy: number, R: number, t: number) {
 }
 
 const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
-const imgClass = "absolute inset-0 size-full object-cover object-[85%_center]";
+const imgBase = "absolute inset-0 size-full object-cover";
 
 // Slider de imágenes: cada cambio brota desde un punto como una mancha líquida (no es un fundido).
-export function HeroSlider({ images }: { images: string[] }) {
+// `media`: el slider solo corre (precarga y cambios) cuando esa media query se cumple; si no, está oculto por CSS
+// y su primera imagen es lazy para que el navegador no la descargue.
+export function HeroSlider({
+  images,
+  media,
+  position = "object-[85%_center]",
+}: {
+  images: string[];
+  media?: string;
+  position?: string;
+}) {
+  const imgClass = `${imgBase} ${position}`;
+  const shown = () => !media || window.matchMedia(media).matches;
   const clipId = "hero-" + useId().replace(/:/g, "");
   const [cur, setCur] = useState(0);
   const [next, setNext] = useState<number | null>(null);
@@ -48,16 +60,19 @@ export function HeroSlider({ images }: { images: string[] }) {
 
   // Precarga para que el cambio nunca espere a la red.
   useEffect(() => {
+    if (!shown()) return;
     images.forEach((src) => {
       const i = new Image();
       i.src = src;
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [images]);
 
   // Espera y programa el siguiente cambio.
   useEffect(() => {
     if (!many || next !== null) return;
     const t = setTimeout(() => {
+      if (!shown()) return; // oculto en este tamaño: no avanza
       const [cx, cy] = ORIGINS[cur % ORIGINS.length];
       pathRef.current?.setAttribute("d", blobPath(cx, cy, 0, 0)); // arranca invisible
       const target = (cur + 1) % images.length;
@@ -65,6 +80,7 @@ export function HeroSlider({ images }: { images: string[] }) {
       else setNext(target);
     }, HOLD);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur, next, many, images.length]);
 
   // Anima la mancha creciendo hasta cubrir todo el recuadro.
@@ -98,7 +114,7 @@ export function HeroSlider({ images }: { images: string[] }) {
         </defs>
       </svg>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={images[cur]} alt="" fetchPriority="high" className={imgClass} />
+      <img src={images[cur]} alt="" fetchPriority={media ? undefined : "high"} loading={media ? "lazy" : undefined} className={imgClass} />
       {next !== null && (
         <div className="absolute inset-0" style={{ clipPath: `url(#${clipId})` }}>
           <div ref={topRef} className="absolute inset-0 origin-center" style={{ transform: "scale(1.12)" }}>

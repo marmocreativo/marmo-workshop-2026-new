@@ -12,8 +12,11 @@ export const PATCH = handle(async (req: Request, { params }: { params: Promise<{
   if (!p.success) throw new HttpError(400, "Datos inválidos");
   if (p.data.active !== undefined) await run("UPDATE hero_images SET active=? WHERE id=?", [p.data.active ? 1 : 0, id]);
   if (p.data.move) {
-    // Se renumera todo el orden y se intercambia con el vecino.
-    const all = await query<{ id: string }>("SELECT id FROM hero_images ORDER BY sort, created_at");
+    // Se renumera el orden de su slider (escritorio o móvil) y se intercambia con el vecino.
+    const all = await query<{ id: string }>(
+      "SELECT id FROM hero_images WHERE device=(SELECT device FROM hero_images WHERE id=?) ORDER BY sort, created_at",
+      [id],
+    );
     const i = all.findIndex((x) => x.id === id);
     const j = p.data.move === "up" ? i - 1 : i + 1;
     if (i < 0) throw new HttpError(404, "No encontrada");
