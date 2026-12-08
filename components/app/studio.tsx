@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { StudioDesktop } from "./studio-desktop";
 import { StudioMobile } from "./studio-mobile";
+import { PresetIntro } from "./preset-intro";
 import { TourOverlay } from "./tour";
 import { useStudio } from "./use-studio";
 
@@ -28,6 +29,7 @@ export function Studio({ initialRef, initialPreset, onboarding }: { initialRef?:
     <>
       {isDesktop ? <StudioDesktop s={s} /> : <StudioMobile s={s} />}
       <TourOverlay s={s} />
+      <PresetIntro s={s} />
     </>
   );
 }
