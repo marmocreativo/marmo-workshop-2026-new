@@ -14,7 +14,7 @@ import { GenerationLightbox } from "./generation-lightbox";
 
 // Lo que otros usuarios marcaron como público: resultados (con su prompt) y modificadores.
 export function Community() {
-  const [tab, setTab] = useState<"results" | "mods" | "presets">("results");
+  const [tab, setTab] = useState<"results" | "mods" | "presets">("presets");
   const [presets, setPresets] = useState<CommunityPreset[] | null>(null);
   const [preset, setPreset] = useState<CommunityPreset | null>(null);
   const [savedPresets, setSavedPresets] = useState<Set<string>>(new Set());
@@ -69,9 +69,9 @@ export function Community() {
       <div className="grid max-w-md grid-cols-3 gap-1 rounded-xl bg-muted p-1 text-sm font-medium">
         {(
           [
+            ["presets", "Presets"],
             ["results", "Resultados"],
             ["mods", "Modificadores"],
-            ["presets", "Presets"],
           ] as const
         ).map(([k, label]) => (
           <button

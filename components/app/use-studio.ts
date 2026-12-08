@@ -350,7 +350,7 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     if (!initialPreset || presetDone.current || library.loading) return;
     presetDone.current = true;
     const p = library.presets.find((x) => x.id === initialPreset);
-    if (p) applyPreset(p);
+    if (p) applyPresetInMode(p);
     else toast.error("No encontré ese preset");
     router.replace("/studio");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -485,6 +485,12 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     if (ids.length < p.modifier_ids.length) toast.message("Algunos modificadores del preset ya no existen");
     if (p.instructions) instructionsPopup(p.name, p.instructions);
     else toast.success(`Preset "${p.name}" aplicado`);
+  }
+
+  // Aplica un preset de cualquier modo (desde un resultado o un enlace): primero cambia al modo del preset.
+  function applyPresetInMode(p: Preset) {
+    if (isMode(p.mode) && p.mode !== mode) setMode(p.mode);
+    applyPreset(p);
   }
 
   // Volver a tocar el preset aplicado lo deselecciona y limpia lo que había puesto.
@@ -727,6 +733,7 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     setVisibility,
     reuse,
     applyPreset,
+    applyPresetInMode,
     togglePreset,
     applyCommunityPreset,
     savePreset,

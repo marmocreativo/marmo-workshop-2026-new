@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Globe, Lock, Recycle, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Globe, Lock, Recycle, Trash2 } from "lucide-react";
 import { confirmAction, toast } from "@/lib/alerts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -12,7 +12,8 @@ import { MODELS } from "@/lib/models";
 import { MODES, isMode, type StudioMode } from "@/lib/modes";
 import { cn } from "@/lib/utils";
 import { CategoryIcon } from "./category-icon";
-import type { Generation } from "@/lib/types";
+import { belongsToPreset } from "@/lib/preset-results";
+import type { Generation, Preset } from "@/lib/types";
 import type { ReusePart } from "./use-studio";
 
 type Props = {
@@ -37,7 +38,21 @@ type Props = {
   footer?: (g: Generation) => React.ReactNode;
   /** Aviso destacado arriba (lo usa el tutorial). */
   banner?: string;
+  /** Presets del usuario: se muestra con cuál se hizo el resultado. */
+  presets?: Preset[];
+  /** Aplica el preset utilizado (si falta, solo se muestra). */
+  onApplyPreset?: (p: Preset) => void;
+  /** Texto del botón para aplicar el preset. */
+  applyPresetLabel?: string;
 };
+
+/** Preset con el que se hizo el resultado: el ligado o, si no tiene liga, el que tenga sus mismos modificadores y texto. */
+export function presetOfGeneration(g: Generation, presets: Preset[]) {
+  if (g.preset_id) return presets.find((p) => p.id === g.preset_id) ?? null;
+  if (g.preset_id === "") return null;
+  const mod_key = g.modifiers.map((m) => m.modifier_id).sort().join(",");
+  return presets.find((p) => belongsToPreset({ preset_id: g.preset_id, free_text: g.free_text, mod_key }, p)) ?? null;
+}
 
 const REUSE: { parts: ReusePart[]; label: string }[] = [
   { parts: ["reference", "modifiers", "text", "model"], label: "Todo" },
@@ -135,6 +150,9 @@ export function GenerationLightbox({
   readOnly,
   footer,
   banner,
+  presets,
+  onApplyPreset,
+  applyPresetLabel = "Aplicar",
 }: Props) {
   const index = items.findIndex((g) => g.id === openId);
   const g = index >= 0 ? items[index] : null;
@@ -159,6 +177,8 @@ export function GenerationLightbox({
   }, [g?.id, index, items]);
 
   const modelLabel = (id: string) => MODELS.find((m) => m.id === id)?.label ?? id;
+  const usedPreset = g && presets ? presetOfGeneration(g, presets) : null;
+  const usedCover = usedPreset ? (usedPreset.ref_file ?? usedPreset.results?.[0]?.file ?? null) : null;
 
   async function remove() {
     if (!g || !(await confirmAction("Esta acción no se puede deshacer.", { title: "¿Eliminar este resultado?", confirmText: "Eliminar", danger: true }))) return;
@@ -225,6 +245,42 @@ export function GenerationLightbox({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={thumbUrl(g.source_file)} alt="Referencia" className="h-28 rounded-xl border object-cover" />
                   </a>
+                </section>
+              )}
+
+              {usedPreset && (
+                <section className="space-y-2">
+                  <h3 className="text-xs font-semibold text-muted-foreground uppercase">Preset utilizado</h3>
+                  <button
+                    type="button"
+                    disabled={!onApplyPreset}
+                    onClick={() => {
+                      onApplyPreset?.(usedPreset);
+                      onOpenChange(null);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl border p-2 text-left transition-colors enabled:hover:bg-muted disabled:cursor-default"
+                  >
+                    {usedCover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={thumbUrl(usedCover)} alt="" className="size-12 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted">
+                        <BookmarkCheck className="size-5 text-muted-foreground" />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{usedPreset.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {MODES.find((m) => m.id === usedPreset.mode)?.label ?? usedPreset.mode} · {usedPreset.modifier_ids.length} modificador
+                        {usedPreset.modifier_ids.length === 1 ? "" : "es"}
+                      </span>
+                    </span>
+                    {onApplyPreset && (
+                      <span className="inline-flex h-8 shrink-0 items-center rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground">
+                        {applyPresetLabel}
+                      </span>
+                    )}
+                  </button>
                 </section>
               )}
 

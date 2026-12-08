@@ -35,6 +35,8 @@ export function StudioDesktop({ s }: { s: StudioState }) {
         activeModifierIds={s.selected}
         modifierHint="Toca uno para agregarlo a tu edición actual."
         onVisibility={s.setVisibility}
+        presets={s.presets}
+        onApplyPreset={s.applyPresetInMode}
         banner={s.tour.step === "result" ? RESULT_HINT : undefined}
       />
     </div>

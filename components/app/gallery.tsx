@@ -1,6 +1,7 @@
 "use client";
 
 import { AD_SLOTS, AdSlot } from "./ad-slot";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Bookmark, Globe, Loader2, Lock, Play, Trash2, Unlink } from "lucide-react";
 import { confirmAction, toast } from "@/lib/alerts";
@@ -25,6 +26,7 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const sel = useSelection();
+  const router = useRouter();
 
   useEffect(() => {
     api<{ modifiers: Modifier[] }>("/api/modifiers")
@@ -270,6 +272,9 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
         openId={openId}
         onOpenChange={setOpenId}
         onDelete={remove}
+        presets={presets}
+        onApplyPreset={(p) => router.push(`/studio?preset=${p.id}`)}
+        applyPresetLabel="Usar en Studio"
         onSavePreset={async (x, name, mode) => {
           const form = new FormData();
           form.set("name", name);
