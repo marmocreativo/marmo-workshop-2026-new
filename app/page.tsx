@@ -115,7 +115,7 @@ export default async function Home() {
     <div className="bg-background">
       {/* HERO */}
       <section id="inicio" className="relative isolate flex min-h-svh flex-col overflow-hidden">
-        <div className="absolute inset-y-0 right-0 -z-10 w-full lg:right-[min(22rem,24vw)] lg:w-[64%]">
+        <div className="absolute inset-0 -z-10">
           {heroImages.length > 0 ? (
             <HeroSlider images={heroImages} />
           ) : (
@@ -124,7 +124,7 @@ export default async function Home() {
               alt=""
               fill
               priority
-              sizes="(min-width: 1024px) 64vw, 100vw"
+              sizes="100vw"
               className="object-cover object-[85%_center]"
             />
           )}
