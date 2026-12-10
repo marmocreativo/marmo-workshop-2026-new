@@ -31,6 +31,10 @@ type Props = {
   modifiers: Modifier[];
   /** Etiquetas definidas por el admin (se ofrecen las del modo del preset). */
   tags?: PresetTag[];
+  /** false = no se pueden editar los modificadores (un admin editando el preset de otro usuario). */
+  allowModifierEdit?: boolean;
+  /** Texto bajo el título (por ejemplo, el autor). */
+  description?: string;
   onSaved: () => void | Promise<void>;
 };
 
@@ -42,7 +46,7 @@ export function PresetEditor(props: Props) {
         <DialogHeader>
           <DialogTitle>Editar preset</DialogTitle>
           <DialogDescription>
-            Cambia su nombre, el prompt manual, los modificadores o la portada.
+            {props.description ?? "Cambia su nombre, el prompt manual, los modificadores o la portada."}
           </DialogDescription>
         </DialogHeader>
         {preset && <PresetForm key={preset.id} {...props} preset={preset} />}
@@ -78,6 +82,7 @@ function PresetForm({
   categories,
   modifiers,
   tags = [],
+  allowModifierEdit = true,
   onSaved,
 }: Props & { preset: Preset }) {
   const [name, setName] = useState(preset.name);
@@ -351,15 +356,17 @@ function PresetForm({
                     </span>
                     <span className="min-w-0 flex-1 line-clamp-3">{m.text}</span>
                   </button>
-                  <button
-                    type="button"
-                    title="Editar (se guarda como uno nuevo)"
-                    aria-label="Editar modificador"
-                    onClick={() => setEditingMod(m)}
-                    className="flex w-9 shrink-0 items-center justify-center rounded-xl border text-muted-foreground hover:bg-muted"
-                  >
-                    <Pencil className="size-4" />
-                  </button>
+                  {allowModifierEdit && (
+                    <button
+                      type="button"
+                      title="Editar (se guarda como uno nuevo)"
+                      aria-label="Editar modificador"
+                      onClick={() => setEditingMod(m)}
+                      className="flex w-9 shrink-0 items-center justify-center rounded-xl border text-muted-foreground hover:bg-muted"
+                    >
+                      <Pencil className="size-4" />
+                    </button>
+                  )}
                 </li>
               );
             })}

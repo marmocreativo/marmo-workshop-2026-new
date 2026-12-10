@@ -23,10 +23,11 @@ export const POST = handle(async (req: Request) => {
   if (!p.success) throw new HttpError(400, "Ponle un nombre al preset antes de generar la portada");
   const { name, mode, freeText, modifierIds } = p.data;
   const modifiers = modifierIds.length
-    ? await query<{ text: string }>(`SELECT text FROM modifiers WHERE user_id=? AND id IN (${modifierIds.map(() => "?").join(",")})`, [
-        user.id,
-        ...modifierIds,
-      ])
+    ? // Un administrador que edita un preset público usa los modificadores del autor.
+      await query<{ text: string }>(
+        `SELECT text FROM modifiers WHERE (user_id=? OR ?) AND id IN (${modifierIds.map(() => "?").join(",")})`,
+        [user.id, user.role === "admin" ? 1 : 0, ...modifierIds],
+      )
     : [];
 
   const ref = uid();

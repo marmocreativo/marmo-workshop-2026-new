@@ -79,6 +79,9 @@ export type Preset = {
 };
 
 /** Etiqueta de presets definida por el administrador para un modo. */
+/** Preset público visto desde el panel de administración. */
+export type AdminPreset = Preset & { user_id: string; author: string; copies: number };
+
 export type PresetTag = { id: string; mode: StudioMode; name: string; sort: number };
 
 export type CommunityPreset = {

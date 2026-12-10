@@ -19,11 +19,15 @@ const patch = z.object({
 export const PATCH = handle(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const user = await authed();
   const { id } = await params;
-  const current = await one<{ ref_file: string | null; free_text: string | null; modifier_ids: string; materials: string | null }>(
-    "SELECT ref_file,free_text,modifier_ids,materials FROM presets WHERE id=? AND user_id=?",
-    [id, user.id],
+  const current = await one<{ user_id: string; is_public: number; ref_file: string | null; free_text: string | null; modifier_ids: string; materials: string | null }>(
+    "SELECT user_id,is_public,ref_file,free_text,modifier_ids,materials FROM presets WHERE id=?",
+    [id],
   );
-  if (!current) throw new HttpError(404, "No encontrado");
+  // El dueño edita los suyos; un administrador puede editar cualquier preset público.
+  const isOwner = current?.user_id === user.id;
+  if (!current || (!isOwner && !(user.role === "admin" && current.is_public))) throw new HttpError(404, "No encontrado");
+  // Todo se guarda a nombre del autor (archivos, modificadores), aunque edite un administrador.
+  const owner = current.user_id;
 
   const multipart = (req.headers.get("content-type") ?? "").includes("multipart/form-data");
   let image: File | null = null;
@@ -74,14 +78,14 @@ export const PATCH = handle(async (req: Request, { params }: { params: Promise<{
   }
   const body = patch.parse(raw);
 
-  if (body.isPublic !== undefined) await run("UPDATE presets SET is_public=? WHERE id=? AND user_id=?", [+body.isPublic, id, user.id]);
-  if (body.instructions !== undefined) await run("UPDATE presets SET instructions=? WHERE id=? AND user_id=?", [body.instructions || null, id, user.id]);
-  if (body.favorite !== undefined) await run("UPDATE presets SET favorite=? WHERE id=? AND user_id=?", [+body.favorite, id, user.id]);
-  if (body.mode) await run("UPDATE presets SET mode=? WHERE id=? AND user_id=?", [body.mode, id, user.id]);
-  if (body.name) await run("UPDATE presets SET name=? WHERE id=? AND user_id=?", [body.name, id, user.id]);
+  if (body.isPublic !== undefined) await run("UPDATE presets SET is_public=? WHERE id=? AND user_id=?", [+body.isPublic, id, owner]);
+  if (body.instructions !== undefined) await run("UPDATE presets SET instructions=? WHERE id=? AND user_id=?", [body.instructions || null, id, owner]);
+  if (body.favorite !== undefined && isOwner) await run("UPDATE presets SET favorite=? WHERE id=? AND user_id=?", [+body.favorite, id, owner]);
+  if (body.mode) await run("UPDATE presets SET mode=? WHERE id=? AND user_id=?", [body.mode, id, owner]);
+  if (body.name) await run("UPDATE presets SET name=? WHERE id=? AND user_id=?", [body.name, id, owner]);
   if (body.tagIds !== undefined) {
     const tags = await validTagIds(body.tagIds);
-    await run("UPDATE presets SET tag_ids=? WHERE id=? AND user_id=?", [tags.length ? JSON.stringify(tags) : null, id, user.id]);
+    await run("UPDATE presets SET tag_ids=? WHERE id=? AND user_id=?", [tags.length ? JSON.stringify(tags) : null, id, owner]);
   }
 
   if (body.modifierIds !== undefined || body.freeText !== undefined) {
@@ -91,12 +95,12 @@ export const PATCH = handle(async (req: Request, { params }: { params: Promise<{
       // Solo modificadores propios.
       const own = await query<{ id: string }>(
         `SELECT id FROM modifiers WHERE user_id=? AND id IN (${body.modifierIds.map(() => "?").join(",") || "''"})`,
-        [user.id, ...body.modifierIds],
+        [owner, ...body.modifierIds],
       );
       ids = body.modifierIds.filter((m) => own.some((o) => o.id === m));
     }
     if (!ids.length && !freeText) throw new HttpError(400, "Elige al menos un modificador o escribe un texto");
-    await run("UPDATE presets SET free_text=?, modifier_ids=? WHERE id=? AND user_id=?", [freeText, JSON.stringify(ids), id, user.id]);
+    await run("UPDATE presets SET free_text=?, modifier_ids=? WHERE id=? AND user_id=?", [freeText, JSON.stringify(ids), id, owner]);
   }
 
   if (keepMaterials) {
@@ -107,21 +111,21 @@ export const PATCH = handle(async (req: Request, { params }: { params: Promise<{
     for (const f of newMaterials.slice(0, room)) {
       if (!f.type.startsWith("image/")) throw new HttpError(400, "Los materiales deben ser imágenes");
       if (f.size > 8 * 1024 * 1024) throw new HttpError(413, "Un material es muy pesado");
-      added.push(await saveFile(user.id, Buffer.from(await f.arrayBuffer()), f.type === "image/png" ? "png" : "jpg"));
+      added.push(await saveFile(owner, Buffer.from(await f.arrayBuffer()), f.type === "image/png" ? "png" : "jpg"));
     }
     const all = [...kept, ...added];
-    await run("UPDATE presets SET materials=? WHERE id=? AND user_id=?", [all.length ? JSON.stringify(all) : null, id, user.id]);
+    await run("UPDATE presets SET materials=? WHERE id=? AND user_id=?", [all.length ? JSON.stringify(all) : null, id, owner]);
     for (const f of before.filter((x) => !kept.includes(x))) await deleteStored(f);
   }
 
   if (image) {
     if (!image.type.startsWith("image/")) throw new HttpError(400, "La portada debe ser una imagen");
     if (image.size > 6 * 1024 * 1024) throw new HttpError(413, "La imagen es muy pesada");
-    const file = await saveFile(user.id, Buffer.from(await image.arrayBuffer()), image.type === "image/png" ? "png" : "jpg");
-    await run("UPDATE presets SET ref_file=? WHERE id=? AND user_id=?", [file, id, user.id]);
+    const file = await saveFile(owner, Buffer.from(await image.arrayBuffer()), image.type === "image/png" ? "png" : "jpg");
+    await run("UPDATE presets SET ref_file=? WHERE id=? AND user_id=?", [file, id, owner]);
     if (current.ref_file) await deleteStored(current.ref_file);
   } else if (removeImage && current.ref_file) {
-    await run("UPDATE presets SET ref_file=NULL WHERE id=? AND user_id=?", [id, user.id]);
+    await run("UPDATE presets SET ref_file=NULL WHERE id=? AND user_id=?", [id, owner]);
     await deleteStored(current.ref_file);
   }
   return Response.json({ ok: true });
