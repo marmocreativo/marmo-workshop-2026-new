@@ -52,7 +52,8 @@ export function PresetIntro({ s }: { s: StudioState }) {
       const f = p.ref_file ?? p.results?.[0]?.file;
       if (f) files.add(f);
     }
-    for (const p of community ?? []) if (p.mode === s.mode && p.ref_file) files.add(p.ref_file);
+    const copied = new Set(s.presets.map((p) => p.source_id).filter(Boolean));
+    for (const p of community ?? []) if (p.mode === s.mode && p.ref_file && !p.saved && !copied.has(p.id)) files.add(p.ref_file);
     const images = shuffle([...files]).slice(0, MAX);
     if (!images.length) return;
     // Pequeña espera (al cargar, el modo guardado se restaura justo después del primer render) y precarga de las

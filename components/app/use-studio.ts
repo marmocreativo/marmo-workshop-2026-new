@@ -6,6 +6,7 @@ import { api, fileUrl, jsonBody, resizeImage } from "@/lib/client";
 import { useRouter } from "next/navigation";
 import { MODELS, getModel, resolveRatio, type ModelDef } from "@/lib/models";
 import { DEFAULT_MODE, allowsCategory, getMode, isMode, type StudioMode } from "@/lib/modes";
+import { tagsForMode } from "@/lib/preset-tags";
 import { FREE_FIRST_MAX_TOKENS, allowedOnFree, tokensFor } from "@/lib/tokens";
 import type { CommunityPreset, Generation, Modifier, Preset } from "@/lib/types";
 import type { BillingMe } from "./billing-panel";
@@ -246,6 +247,8 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     const ok = new Set(modeCategories.map((c) => c.id));
     return library.modifiers.filter((m) => ok.has(m.category_id));
   }, [library.modifiers, modeCategories]);
+  // Etiquetas que se ofrecen en el modo actual (en Pro, las de todos los modos).
+  const modeTags = useMemo(() => tagsForMode(library.tags, mode), [library.tags, mode]);
   const modePresets = useMemo(
     () => library.presets.filter((p) => p.mode === mode).sort((a, b) => b.favorite - a.favorite || b.created_at - a.created_at),
     [library.presets, mode],
@@ -441,6 +444,18 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
   }
 
   // Borrado suave de la imagen de referencia: la oculta de la biblioteca o la restaura.
+  // Favorito: se marca al instante y se guarda en segundo plano.
+  async function toggleFavorite(g: Generation) {
+    const next = g.favorite ? 0 : 1;
+    setGens((all) => all.map((x) => (x.id === g.id ? { ...x, favorite: next } : x)));
+    try {
+      await api(`/api/generations/${g.id}`, { method: "PATCH", body: jsonBody({ favorite: !!next }) });
+    } catch (e) {
+      toast.error((e as Error).message);
+      setGens((all) => all.map((x) => (x.id === g.id ? { ...x, favorite: g.favorite } : x)));
+    }
+  }
+
   async function setSourceDeleted(id: string, deleted: boolean) {
     const at = deleted ? Date.now() : null;
     const file = gens.find((g) => g.id === id)?.source_file;
@@ -520,8 +535,9 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     toast.success("Modificador agregado a la edición");
   }
 
-  async function savePreset(name: string, withImage: boolean, instructions = "") {
+  async function savePreset(name: string, withImage: boolean, instructions = "", tagIds: string[] = []) {
     const form = new FormData();
+    form.set("tagIds", jsonBody(tagIds));
     form.set("name", name);
     form.set("freeText", freeText);
     form.set("modifierIds", jsonBody([...selected]));
@@ -599,7 +615,9 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
   // Usa un preset público: si ya lo tienes lo aplica; si no, lo copia a tu biblioteca (con sus modificadores) y lo aplica.
   async function applyCommunityPreset(c: CommunityPreset) {
     try {
-      const own = library.presets.find((p) => p.name === c.name && (p.free_text ?? "") === (c.free_text ?? ""));
+      const own =
+        library.presets.find((p) => p.source_id === c.id) ??
+        library.presets.find((p) => !p.source_id && p.name === c.name && (p.free_text ?? "") === (c.free_text ?? ""));
       if (own) return applyPreset(own);
       const { id } = await api<{ id: string }>(`/api/community/presets/${c.id}/clone`, { method: "POST" });
       const [m, p] = await Promise.all([
@@ -685,6 +703,7 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     modeCategories,
     modeModifiers,
     modePresets,
+    modeTags,
     presetResults,
     appliedPresetId,
     toggleModifierFavorite,
@@ -731,6 +750,7 @@ export function useStudio(initialRef?: string, onboarding = false, initialPreset
     deleteGen,
     setSourceDeleted,
     setVisibility,
+    toggleFavorite,
     reuse,
     applyPreset,
     applyPresetInMode,

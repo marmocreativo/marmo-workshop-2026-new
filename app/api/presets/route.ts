@@ -5,10 +5,12 @@ import { readStored, saveFile } from "@/lib/storage";
 import { parseRoleList, parseRoleMap, roleMapOf } from "@/lib/material-roles";
 import { isMode, presetMode } from "@/lib/modes";
 import { MOD_KEY_SQL, belongsToPreset } from "@/lib/preset-results";
+import { parseTagIds, validTagIds } from "@/lib/preset-tags-db";
 import type { Preset } from "@/lib/types";
 
-type Row = Omit<Preset, "modifier_ids" | "materials" | "mode" | "material_roles"> & {
+type Row = Omit<Preset, "modifier_ids" | "materials" | "mode" | "material_roles" | "tag_ids"> & {
   modifier_ids: string;
+  tag_ids: string | null;
   materials: string | null;
   mode: string | null;
   material_roles: string | null;
@@ -20,12 +22,13 @@ const parse = (r: Row): Preset => ({
   materials: r.materials ? (JSON.parse(r.materials) as string[]) : [],
   mode: presetMode(r.mode),
   material_roles: parseRoleMap(r.material_roles),
+  tag_ids: parseTagIds(r.tag_ids),
 });
 
 export const GET = handle(async () => {
   const user = await authed();
   const rows = await query<Row>(
-    "SELECT id,name,free_text,instructions,materials,ref_file,modifier_ids,mode,material_roles,favorite,is_public,created_at FROM presets WHERE user_id=? ORDER BY favorite DESC, created_at DESC LIMIT 200",
+    "SELECT id,name,free_text,instructions,materials,ref_file,modifier_ids,mode,material_roles,favorite,is_public,created_at,tag_ids,source_id FROM presets WHERE user_id=? ORDER BY favorite DESC, created_at DESC LIMIT 200",
     [user.id],
   );
   const presets = rows.map(parse);
@@ -98,6 +101,7 @@ export const POST = handle(async (req: Request) => {
       modifier_ids: mods.map((m) => m.modifier_id),
       is_public: 0,
       created_at: Date.now(),
+      tag_ids: [],
     };
     await run("INSERT INTO presets(id,user_id,name,free_text,ref_file,modifier_ids,mode,created_at) VALUES(?,?,?,?,?,?,?,?)", [
       preset.id,
@@ -150,6 +154,11 @@ export const POST = handle(async (req: Request) => {
     if (f.size > 8 * 1024 * 1024) throw new HttpError(413, "Un material es muy pesado");
     matFiles.push(await saveFile(user.id, Buffer.from(await f.arrayBuffer()), f.type === "image/png" ? "png" : "jpg"));
   }
+  let tagIds: unknown = [];
+  try {
+    tagIds = JSON.parse(String(form.get("tagIds") ?? "[]"));
+  } catch {}
+  const tags = await validTagIds(tagIds);
   const preset: Preset = {
     id: uid(),
     name: data.name,
@@ -163,8 +172,9 @@ export const POST = handle(async (req: Request) => {
     modifier_ids: valid,
     is_public: 0,
     created_at: Date.now(),
+    tag_ids: tags,
   };
-  await run("INSERT INTO presets(id,user_id,name,free_text,instructions,materials,material_roles,ref_file,modifier_ids,mode,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", [
+  await run("INSERT INTO presets(id,user_id,name,free_text,instructions,materials,material_roles,ref_file,modifier_ids,mode,created_at,tag_ids) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", [
     preset.id,
     user.id,
     preset.name,
@@ -176,6 +186,7 @@ export const POST = handle(async (req: Request) => {
     JSON.stringify(valid),
     preset.mode,
     preset.created_at,
+    tags.length ? JSON.stringify(tags) : null,
   ]);
   return Response.json({ preset });
 });

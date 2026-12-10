@@ -1,7 +1,7 @@
 "use client";
 
 import { AD_SLOTS, AdSlot } from "./ad-slot";
-import { Play, Sparkles } from "lucide-react";
+import { Heart, Play, Sparkles } from "lucide-react";
 import { thumbUrl } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { StudioState } from "./use-studio";
@@ -37,7 +37,7 @@ export function GalleryPanel({
           </li>
         )}
         {s.gens.map((g) => (
-          <li key={g.id}>
+          <li key={g.id} className="group relative">
             <button
               type="button"
               onClick={() => {
@@ -82,9 +82,32 @@ export function GalleryPanel({
                 </span>
               )}
             </button>
+            {g.result_file && (
+              <FavoriteButton on={!!g.favorite} onClick={() => s.toggleFavorite(g)} />
+            )}
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Corazón sobre la miniatura: siempre visible si es favorito; si no, al pasar el mouse (o siempre en táctil). */
+export function FavoriteButton({ on, onClick, className }: { on: boolean; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={on ? "Quitar de favoritos" : "Marcar como favorito"}
+      title={on ? "Quitar de favoritos" : "Marcar como favorito"}
+      onClick={onClick}
+      className={cn(
+        "absolute right-2 bottom-2 z-10 flex size-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition-opacity hover:bg-black/80",
+        !on && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100",
+        className,
+      )}
+    >
+      <Heart className={cn("size-4", on && "fill-rose-500 text-rose-500")} />
+    </button>
   );
 }

@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { thumbUrl } from "@/lib/client";
 import { cn } from "@/lib/utils";
+import type { TagChip } from "@/lib/preset-tags";
 import type { CommunityPreset, Preset } from "@/lib/types";
+import { TagPicker } from "./preset-filter";
 
 export type CardHover = { files: string[]; name: string; rect: DOMRect };
 type Hover = CardHover;
@@ -202,15 +204,19 @@ export function PresetSaveDialog({
   onOpenChange,
   hasImage,
   materialCount = 0,
+  tags = [],
   onSave,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   hasImage: boolean;
   materialCount?: number;
-  onSave: (name: string, withImage: boolean, instructions: string) => Promise<void>;
+  /** Etiquetas disponibles en el modo. */
+  tags?: TagChip[];
+  onSave: (name: string, withImage: boolean, instructions: string, tagIds: string[]) => Promise<void>;
 }) {
   const [name, setName] = useState("");
+  const [tagIds, setTagIds] = useState<string[]>([]);
   const [instructions, setInstructions] = useState("");
   const [withImage, setWithImage] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -218,9 +224,10 @@ export function PresetSaveDialog({
   async function submit() {
     setBusy(true);
     try {
-      await onSave(name.trim(), withImage && hasImage, instructions.trim());
+      await onSave(name.trim(), withImage && hasImage, instructions.trim(), tagIds);
       setName("");
       setInstructions("");
+      setTagIds([]);
       onOpenChange(false);
     } catch (e) {
       toast.error((e as Error).message);
@@ -253,6 +260,12 @@ export function PresetSaveDialog({
           placeholder="Instrucciones (opcional): se muestran al elegir el preset, p. ej. qué materiales subir"
           className="text-base"
         />
+        {tags.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Etiquetas</p>
+            <TagPicker chips={tags} value={tagIds} onChange={setTagIds} />
+          </div>
+        )}
         {materialCount > 0 && (
           <p className="text-sm text-muted-foreground">
             Se guardarán también tus {materialCount} material{materialCount === 1 ? "" : "es"} actuales; podrás editarlos después.

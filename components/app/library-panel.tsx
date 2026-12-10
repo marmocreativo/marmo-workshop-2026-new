@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Bookmark, Loader2, PenLine, ScanLine, Trash2, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, thumbUrl } from "@/lib/client";
-import type { CommunityPreset } from "@/lib/types";
+import type { CommunityPreset, SourceImage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ModifierEditor } from "./modifier-editor";
 import { ModifierBrowser } from "./modifier-picker";
 import { CommunityPresetCards, PresetCards, PresetSaveDialog } from "./preset-cards";
+import { PresetFilterBar, filterPresets } from "./preset-filter";
 import { PresetTransfer } from "./preset-transfer";
 import type { StudioState } from "./use-studio";
 
@@ -44,23 +45,47 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
       .catch(() => {});
   }, []);
 
-  const modeCommunity = community.filter((p) => p.mode === s.mode).slice(0, 24);
-  const done = s.gens.filter((g) => g.result_file);
-  // Imágenes ya usadas. Las referencias tienen borrado suave (papelera).
-  // Cada archivo aparece una sola vez (varias generaciones pueden compartir la misma referencia).
-  const refs = new Map<string, { id: string; file: string; kind: string; isRef: boolean; alive: boolean }>();
+  // Búsqueda y etiqueta de los presets; se reinician al cambiar de modo.
+  const [filter, setFilter] = useState({ mode: s.mode, search: "", tag: null as string | null });
+  const f = filter.mode === s.mode ? filter : { mode: s.mode, search: "", tag: null };
+  const chip = s.modeTags.find((c) => c.key === f.tag) ?? null;
+  // Los de la comunidad que ya copiaste no se repiten: se ve solo tu copia.
+  const copied = new Set(s.presets.map((p) => p.source_id).filter(Boolean));
+  const modeCommunity = filterPresets(
+    community.filter((p) => p.mode === s.mode && !p.saved && !copied.has(p.id)),
+    f.search,
+    chip,
+  ).slice(0, 24);
+  const myPresets = filterPresets(s.modePresets, f.search, chip);
+  const filtering = !!f.search.trim() || !!chip;
+  // Referencias: todas las del usuario (no solo las de los últimos resultados); se recargan con cada resultado nuevo.
+  const [sources, setSources] = useState<SourceImage[] | null>(null);
+  const [refLimit, setRefLimit] = useState(REF_PAGE);
+  const gensCount = s.gens.length;
+  useEffect(() => {
+    if (tab !== "images") return;
+    api<{ sources: SourceImage[] }>("/api/generations/sources")
+      .then((r) => setSources(r.sources))
+      .catch(() => setSources([]));
+  }, [tab, gensCount]);
+  const refFiles = new Set((sources ?? []).map((r) => r.file));
+  const liveRefs = (sources ?? []).filter((r) => !r.deleted);
+  const trashRefs = (sources ?? []).filter((r) => !!r.deleted);
+  // Pocos resultados recientes, separados de las referencias (y sin repetir los que ya se usaron como referencia).
+  const recent: { id: string; file: string }[] = [];
   for (const g of s.gens) {
-    if (!g.source_file) continue;
-    const alive = !g.source_deleted_at;
-    const prev = refs.get(g.source_file);
-    if (!prev) refs.set(g.source_file, { id: g.id, file: g.source_file, kind: "Referencia", isRef: true, alive });
-    else if (alive && !prev.alive) refs.set(g.source_file, { ...prev, id: g.id, alive });
+    if (recent.length >= RECENT_RESULTS) break;
+    if (g.kind === "image" && g.result_file && !refFiles.has(g.result_file) && !recent.some((r) => r.file === g.result_file))
+      recent.push({ id: g.id, file: g.result_file });
   }
-  const results = new Map<string, { id: string; file: string; kind: string; isRef: boolean; alive: boolean }>();
-  for (const g of done) if (g.kind === "image" && !refs.has(g.result_file!) && !results.has(g.result_file!)) results.set(g.result_file!, { id: g.id, file: g.result_file!, kind: "Resultado", isRef: false, alive: true });
-  const used = trash ? [...refs.values()].filter((r) => !r.alive) : [...[...refs.values()].filter((r) => r.alive), ...results.values()];
-  const shown = used.slice(0, 90);
-  const trashCount = [...refs.values()].filter((r) => !r.alive).length;
+  function toggleRef(r: SourceImage) {
+    s.setSourceDeleted(r.id, !r.deleted);
+    setSources((list) => list?.map((x) => (x.file === r.file ? { ...x, deleted: r.deleted ? 0 : 1 } : x)) ?? null);
+  }
+  const pickImage = (file: string) => {
+    s.useStoredFile(file);
+    onClose?.();
+  };
   const canSavePreset = s.selected.size > 0 || s.freeText.trim().length > 0;
 
   return (
@@ -114,6 +139,14 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
 
       {tab === "presets" && (
         <>
+          <PresetFilterBar
+            className="shrink-0"
+            search={f.search}
+            onSearch={(search) => setFilter({ ...f, search })}
+            chips={s.modeTags}
+            tag={f.tag}
+            onTag={(tag) => setFilter({ ...f, tag })}
+          />
           {/* Solo la lista de presets hace scroll; las acciones quedan fijas abajo. */}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-2">
             {s.tour.step === "preset" && (
@@ -121,8 +154,11 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
                 {modeCommunity.length > 0 || s.modePresets.length > 0 ? "Toca un preset" : "Elige un modificador en Modificadores"}
               </p>
             )}
+            {filtering && myPresets.length === 0 && modeCommunity.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Ningún preset coincide con la búsqueda.</p>
+            ) : (filtering && myPresets.length === 0) ? null : (
             <PresetCards
-              presets={s.modePresets}
+              presets={myPresets}
               activeId={s.appliedPresetId}
               results={s.presetResults}
               onFavorite={s.togglePresetFavorite}
@@ -133,6 +169,7 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
               onDelete={s.deletePreset}
               onTogglePublic={(p) => s.setPresetPublic(p.id, !p.is_public)}
             />
+            )}
             {modeCommunity.length > 0 && (
               <section className="space-y-2">
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase">De la comunidad</h3>
@@ -182,63 +219,120 @@ export function LibraryPanel({ s, onClose, className }: { s: StudioState; onClos
       {tab === "images" && (
         <>
           <div className="flex shrink-0 items-center justify-between text-xs">
-            <span className="text-muted-foreground">{trash ? "Referencias eliminadas" : "Referencias y resultados anteriores"}</span>
-            {(trash || trashCount > 0) && (
+            <span className="text-muted-foreground">{trash ? "Referencias eliminadas" : "Toca una imagen para editarla"}</span>
+            {(trash || trashRefs.length > 0) && (
               <button type="button" onClick={() => setTrash((t) => !t)} className="flex items-center gap-1 font-medium text-primary">
                 {trash ? (
                   "Volver"
                 ) : (
                   <>
-                    <Trash2 className="size-3" /> Eliminadas ({trashCount})
+                    <Trash2 className="size-3" /> Eliminadas ({trashRefs.length})
                   </>
                 )}
               </button>
             )}
           </div>
-          {shown.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              {trash ? "La papelera está vacía." : "Aún no has usado imágenes."}
-            </p>
-          ) : (
-            <ul className="grid min-h-0 flex-1 grid-cols-3 content-start gap-2 overflow-y-auto">
-              {shown.map((u) => (
-                <li key={`${u.isRef ? "s" : "r"}-${u.id}`} className="group relative">
-                  <button
-                    type="button"
-                    title={trash ? u.kind : `${u.kind}: usar como foto a editar`}
-                    disabled={trash}
-                    onClick={() => {
-                      s.useStoredFile(u.file);
-                      onClose?.();
-                    }}
-                    className="relative block aspect-square w-full overflow-hidden rounded-xl border bg-muted"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={thumbUrl(u.file)} alt="" loading="lazy" className={cn("size-full object-cover", trash && "opacity-60")} />
-                    <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[10px] text-white opacity-0 group-hover:opacity-100">
-                      {u.kind}
-                    </span>
-                  </button>
-                  {u.isRef && (
-                    <button
-                      type="button"
-                      aria-label={trash ? "Restaurar imagen" : "Quitar de la biblioteca"}
-                      title={trash ? "Restaurar" : "Quitar de la biblioteca"}
-                      onClick={() => s.setSourceDeleted(u.id, !trash)}
-                      className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
-                    >
-                      {trash ? <Undo2 className="size-3.5" /> : <X className="size-3.5" />}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-2">
+            {sources === null ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">Cargando…</p>
+            ) : trash ? (
+              trashRefs.length === 0 ? (
+                <p className="py-10 text-center text-sm text-muted-foreground">La papelera está vacía.</p>
+              ) : (
+                <ul className="grid grid-cols-3 gap-2">
+                  {trashRefs.map((r) => (
+                    <ImageTile key={r.file} file={r.file} kind="Referencia" dim action={{ label: "Restaurar", icon: <Undo2 className="size-3.5" />, onClick: () => toggleRef(r) }} />
+                  ))}
+                </ul>
+              )
+            ) : liveRefs.length === 0 && recent.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">Aún no has usado imágenes.</p>
+            ) : (
+              <>
+                {liveRefs.length > 0 && (
+                  <section className="space-y-2">
+                    <h3 className="text-xs font-semibold text-muted-foreground uppercase">Referencias ({liveRefs.length})</h3>
+                    <ul className="grid grid-cols-3 gap-2">
+                      {liveRefs.slice(0, refLimit).map((r) => (
+                        <ImageTile
+                          key={r.file}
+                          file={r.file}
+                          kind="Referencia"
+                          onUse={() => pickImage(r.file)}
+                          action={{ label: "Quitar de la biblioteca", icon: <X className="size-3.5" />, onClick: () => toggleRef(r) }}
+                        />
+                      ))}
+                    </ul>
+                    {liveRefs.length > refLimit && (
+                      <Button variant="outline" size="sm" className="w-full" onClick={() => setRefLimit((n) => n + REF_PAGE)}>
+                        Mostrar más ({liveRefs.length - refLimit})
+                      </Button>
+                    )}
+                  </section>
+                )}
+                {recent.length > 0 && (
+                  <section className="space-y-2">
+                    <h3 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase">
+                      <span className="h-px flex-1 bg-border" /> Resultados recientes <span className="h-px flex-1 bg-border" />
+                    </h3>
+                    <ul className="grid grid-cols-3 gap-2">
+                      {recent.map((r) => (
+                        <ImageTile key={r.id} file={r.file} kind="Resultado" onUse={() => pickImage(r.file)} />
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </>
+            )}
+          </div>
         </>
       )}
 
       <ModifierEditor open={editorOpen} onOpenChange={setEditorOpen} initialMode={editorMode} studioMode={s.mode} categories={s.categories} onSaved={s.applyCreated} appliesOnScan selectedCount={s.selected.size} />
-      <PresetSaveDialog open={saveOpen} onOpenChange={setSaveOpen} hasImage={!!s.image} materialCount={s.materials.length} onSave={s.savePreset} />
+      <PresetSaveDialog open={saveOpen} onOpenChange={setSaveOpen} hasImage={!!s.image} materialCount={s.materials.length} tags={s.modeTags} onSave={s.savePreset} />
     </div>
+  );
+}
+
+const REF_PAGE = 60; // referencias por página
+const RECENT_RESULTS = 6; // resultados recientes (dos filas)
+
+function ImageTile({
+  file,
+  kind,
+  onUse,
+  action,
+  dim,
+}: {
+  file: string;
+  kind: string;
+  onUse?: () => void;
+  action?: { label: string; icon: React.ReactNode; onClick: () => void };
+  dim?: boolean;
+}) {
+  return (
+    <li className="group relative">
+      <button
+        type="button"
+        title={onUse ? `${kind}: usar como foto a editar` : kind}
+        disabled={!onUse}
+        onClick={onUse}
+        className="relative block aspect-square w-full overflow-hidden rounded-xl border bg-muted"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={thumbUrl(file)} alt="" loading="lazy" className={cn("size-full object-cover", dim && "opacity-60")} />
+      </button>
+      {action && (
+        <button
+          type="button"
+          aria-label={action.label}
+          title={action.label}
+          onClick={action.onClick}
+          className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
+        >
+          {action.icon}
+        </button>
+      )}
+    </li>
   );
 }

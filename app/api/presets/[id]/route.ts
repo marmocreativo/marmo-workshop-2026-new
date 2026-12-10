@@ -2,6 +2,7 @@ import { z } from "zod";
 import { HttpError, authed, handle } from "@/lib/api";
 import { one, query, run } from "@/lib/db";
 import { deleteStored, saveFile } from "@/lib/storage";
+import { validTagIds } from "@/lib/preset-tags-db";
 
 const patch = z.object({
   isPublic: z.boolean().optional(),
@@ -11,6 +12,7 @@ const patch = z.object({
   modifierIds: z.array(z.string()).max(60).optional(),
   mode: z.enum(["filtro", "ocio", "producto", "pro"]).optional(),
   favorite: z.boolean().optional(),
+  tagIds: z.array(z.string()).max(20).optional(),
 });
 
 // JSON (nombre / público) o multipart (edición completa: nombre, texto, modificadores y portada).
@@ -39,7 +41,16 @@ export const PATCH = handle(async (req: Request, { params }: { params: Promise<{
         throw new HttpError(400, "Modificadores inválidos");
       }
     }
+    let tagIds: unknown = undefined;
+    if (form.has("tagIds")) {
+      try {
+        tagIds = JSON.parse(String(form.get("tagIds")));
+      } catch {
+        throw new HttpError(400, "Etiquetas inválidas");
+      }
+    }
     raw = {
+      tagIds,
       name: form.get("name") ?? undefined,
       freeText: form.has("freeText") ? String(form.get("freeText")) : undefined,
       instructions: form.has("instructions") ? String(form.get("instructions")) : undefined,
@@ -68,6 +79,10 @@ export const PATCH = handle(async (req: Request, { params }: { params: Promise<{
   if (body.favorite !== undefined) await run("UPDATE presets SET favorite=? WHERE id=? AND user_id=?", [+body.favorite, id, user.id]);
   if (body.mode) await run("UPDATE presets SET mode=? WHERE id=? AND user_id=?", [body.mode, id, user.id]);
   if (body.name) await run("UPDATE presets SET name=? WHERE id=? AND user_id=?", [body.name, id, user.id]);
+  if (body.tagIds !== undefined) {
+    const tags = await validTagIds(body.tagIds);
+    await run("UPDATE presets SET tag_ids=? WHERE id=? AND user_id=?", [tags.length ? JSON.stringify(tags) : null, id, user.id]);
+  }
 
   if (body.modifierIds !== undefined || body.freeText !== undefined) {
     const freeText = body.freeText !== undefined ? body.freeText || null : current.free_text;

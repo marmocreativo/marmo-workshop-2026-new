@@ -26,6 +26,8 @@ import type { Modifier, Preset } from "@/lib/types";
 import { CategorySelect } from "./category-select";
 import { ModifierEditor } from "./modifier-editor";
 import { PresetEditor } from "./preset-editor";
+import { PresetFilterBar, filterPresets } from "./preset-filter";
+import { tagsForMode } from "@/lib/preset-tags";
 import { PresetTransfer } from "./preset-transfer";
 import {
   SelectBox,
@@ -43,8 +45,17 @@ function report(r: { done: string[]; failed: number }, what: string) {
 }
 
 export function Library() {
-  const { categories, modifiers, presets, loading, refresh, setModifiers } =
+  const { categories, modifiers, presets, tags, loading, refresh, setModifiers } =
     useLibrary();
+  // Buscador y carrete de etiquetas (aquí se ven todos los modos: todas las etiquetas).
+  const [presetSearch, setPresetSearch] = useState("");
+  const [presetTag, setPresetTag] = useState<string | null>(null);
+  const tagChips = useMemo(() => tagsForMode(tags, "pro"), [tags]);
+  const tagName = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
+  const shownPresets = useMemo(
+    () => filterPresets(presets, presetSearch, tagChips.find((c) => c.key === presetTag) ?? null),
+    [presets, presetSearch, presetTag, tagChips],
+  );
   // Se abre en Presets; los modificadores se cargan por partes (pueden ser cientos con imágenes).
   const [view, setViewRaw] = useState<"mods" | "presets">("presets");
   const sel = useSelection();
@@ -321,6 +332,16 @@ export function Library() {
         ))}
       </div>
 
+      {view === "presets" && !loading && presets.length > 0 && (
+        <PresetFilterBar
+          search={presetSearch}
+          onSearch={setPresetSearch}
+          chips={tagChips}
+          tag={presetTag}
+          onTag={setPresetTag}
+        />
+      )}
+
       {view === "presets" && (
         <ul className="space-y-2 pb-4">
           {loading &&
@@ -333,7 +354,12 @@ export function Library() {
               guárdalos como preset.
             </li>
           )}
-          {presets.map((p) => {
+          {!loading && presets.length > 0 && shownPresets.length === 0 && (
+            <li className="py-12 text-center text-sm text-muted-foreground">
+              Ningún preset coincide con la búsqueda.
+            </li>
+          )}
+          {shownPresets.map((p) => {
             const mods = p.modifier_ids
               .map((id) => modifiers.find((m) => m.id === id))
               .filter((m): m is Modifier => !!m);
@@ -369,6 +395,20 @@ export function Library() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{p.name}</p>
+                    {p.tag_ids.some((id) => tagName.has(id)) && (
+                      <p className="mt-0.5 flex flex-wrap gap-1">
+                        {p.tag_ids
+                          .filter((id) => tagName.has(id))
+                          .map((id) => (
+                            <span
+                              key={id}
+                              className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary"
+                            >
+                              {tagName.get(id)}
+                            </span>
+                          ))}
+                      </p>
+                    )}
                     {p.free_text && (
                       <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
                         {p.free_text}
@@ -504,7 +544,7 @@ export function Library() {
       )}
 
       {view === "presets" && (
-        <SelectionBar sel={sel} allIds={presets.map((p) => p.id)} busy={busy}>
+        <SelectionBar sel={sel} allIds={shownPresets.map((p) => p.id)} busy={busy}>
           {busy && <Loader2 className="size-4 animate-spin self-center" />}
           <Button
             size="sm"
@@ -843,6 +883,7 @@ export function Library() {
         onOpenChange={(o) => !o && setEditingPreset(null)}
         categories={categories}
         modifiers={modifiers}
+        tags={tags}
         onSaved={refresh}
       />
 

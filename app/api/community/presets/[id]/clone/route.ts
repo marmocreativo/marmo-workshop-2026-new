@@ -5,14 +5,18 @@ import { one, query, run, uid } from "@/lib/db";
 import { readStored, saveFile } from "@/lib/storage";
 
 // Copia un preset público a la biblioteca propia: crea los modificadores (en las categorías equivalentes) y el preset.
+// La copia guarda el id del original (source_id): el original deja de mostrarse en la biblioteca de este usuario.
 export const POST = handle(async (_req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const user = await authed();
   const { id } = await params;
-  const src = await one<{ name: string; free_text: string | null; instructions: string | null; materials: string | null; material_roles: string | null; mode: string | null; ref_file: string | null; modifier_ids: string }>(
-    "SELECT name,free_text,instructions,materials,material_roles,mode,ref_file,modifier_ids FROM presets WHERE id=? AND is_public=1 AND user_id<>?",
+  const src = await one<{ name: string; free_text: string | null; instructions: string | null; materials: string | null; material_roles: string | null; mode: string | null; ref_file: string | null; modifier_ids: string; tag_ids: string | null }>(
+    "SELECT name,free_text,instructions,materials,material_roles,mode,ref_file,modifier_ids,tag_ids FROM presets WHERE id=? AND is_public=1 AND user_id<>?",
     [id, user.id],
   );
   if (!src) throw new HttpError(404, "Preset no disponible");
+  // Ya tiene una copia: no se duplica.
+  const existing = await one<{ id: string }>("SELECT id FROM presets WHERE user_id=? AND source_id=?", [user.id, id]);
+  if (existing) return Response.json({ id: existing.id, existed: true });
 
   const ids = JSON.parse(src.modifier_ids) as string[];
   const mods = ids.length
@@ -66,7 +70,7 @@ export const POST = handle(async (_req: Request, { params }: { params: Promise<{
     } catch {}
   }
   const presetId = uid();
-  await run("INSERT INTO presets(id,user_id,name,free_text,instructions,materials,material_roles,ref_file,modifier_ids,mode,is_public,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,?)", [
+  await run("INSERT INTO presets(id,user_id,name,free_text,instructions,materials,material_roles,ref_file,modifier_ids,mode,is_public,created_at,source_id,tag_ids) VALUES(?,?,?,?,?,?,?,?,?,?,0,?,?,?)", [
     presetId,
     user.id,
     src.name,
@@ -78,6 +82,8 @@ export const POST = handle(async (_req: Request, { params }: { params: Promise<{
     JSON.stringify(newIds),
     presetMode(src.mode),
     Date.now(),
+    id,
+    src.tag_ids,
   ]);
   return Response.json({ id: presetId });
 });

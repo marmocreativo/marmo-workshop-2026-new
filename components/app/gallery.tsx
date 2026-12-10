@@ -3,22 +3,29 @@
 import { AD_SLOTS, AdSlot } from "./ad-slot";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Bookmark, Globe, Loader2, Lock, Play, Trash2, Unlink } from "lucide-react";
+import { AlertCircle, Bookmark, Globe, Heart, HeartOff, Loader2, Lock, Play, Search, Trash2, Unlink, X } from "lucide-react";
 import { confirmAction, toast } from "@/lib/alerts";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, jsonBody, runBatch, thumbUrl } from "@/lib/client";
 import { cn } from "@/lib/utils";
-import type { Generation, Modifier, Preset } from "@/lib/types";
+import type { Generation, Modifier, Preset, SourceImage } from "@/lib/types";
 import { Chip, ChipRow } from "./chip";
+import { FavoriteButton } from "./gallery-panel";
 import { GenerationLightbox } from "./generation-lightbox";
 import { SelectBox, SelectToggle, SelectionBar, useSelection } from "./selection";
 import { usePaged } from "./use-paged";
 
+type Filters = { preset: string | null; modifier: string | null; source: string | null; fav: boolean; q: string };
+
 export function Gallery({ initialModifierId, initialPresetId }: { initialModifierId?: string; initialPresetId?: string }) {
-  const [modifierId, setModifierId] = useState<string | null>(initialPresetId ? null : (initialModifierId ?? null));
-  // Filtro por preset: sus resultados se pueden desligar de él (uno o en lote) para que ya no aparezcan.
-  const [presetId, setPresetId] = useState<string | null>(initialPresetId ?? null);
+  // Filtros combinables: preset, modificador, imagen de referencia, favoritos y texto.
+  // Con un preset elegido, sus resultados se pueden desligar de él (uno o en lote) para que ya no aparezcan.
+  const [fl, setFl] = useState<Filters>({ preset: initialPresetId ?? null, modifier: initialModifierId ?? null, source: null, fav: false, q: "" });
+  const [search, setSearch] = useState("");
+  const { preset: presetId, modifier: modifierId, source } = fl;
+  const [sources, setSources] = useState<SourceImage[]>([]);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [gens, setGens] = useState<Generation[]>([]);
   const [used, setUsed] = useState<Modifier[]>([]);
@@ -40,27 +47,65 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
       .catch(() => {});
   useEffect(() => {
     loadPresets();
+    api<{ sources: SourceImage[] }>("/api/generations/sources")
+      .then((r) => setSources(r.sources.filter((x) => !x.deleted)))
+      .catch(() => {});
   }, []);
+
+  // El texto se aplica al dejar de escribir.
+  useEffect(() => {
+    const t = setTimeout(() => setFl((f) => (f.q === search.trim() ? f : { ...f, q: search.trim() })), 350);
+    return () => clearTimeout(t);
+  }, [search]);
 
   useEffect(() => {
     setLoading(true);
-    const qs = presetId ? `?presetId=${presetId}` : modifierId ? `?modifierId=${modifierId}` : "";
-    api<{ generations: Generation[] }>(`/api/generations${qs}`)
+    const qs = new URLSearchParams();
+    if (fl.preset) qs.set("presetId", fl.preset);
+    if (fl.modifier) qs.set("modifierId", fl.modifier);
+    if (fl.source) qs.set("source", fl.source);
+    if (fl.fav) qs.set("favorite", "1");
+    if (fl.q) qs.set("q", fl.q);
+    api<{ generations: Generation[] }>(`/api/generations?${qs}`)
       .then((r) => setGens(r.generations))
       .catch((e: Error) => toast.error(e.message))
       .finally(() => setLoading(false));
-  }, [modifierId, presetId]);
+  }, [fl]);
 
-  function filter(next: { modifier?: string | null; preset?: string | null }) {
+  function filter(patch: Partial<Filters>) {
     sel.stop();
-    setPresetId(next.preset ?? null);
-    setModifierId(next.modifier ?? null);
+    setFl((f) => ({ ...f, ...patch }));
+  }
+  const anyFilter = !!(fl.preset || fl.modifier || fl.source || fl.fav || fl.q);
+  function clearFilters() {
+    setSearch("");
+    filter({ preset: null, modifier: null, source: null, fav: false, q: "" });
+  }
+
+  async function toggleFavorite(g: Generation) {
+    const next = g.favorite ? 0 : 1;
+    setGens((all) => all.map((x) => (x.id === g.id ? { ...x, favorite: next } : x)));
+    try {
+      await api(`/api/generations/${g.id}`, { method: "PATCH", body: jsonBody({ favorite: !!next }) });
+    } catch (e) {
+      toast.error((e as Error).message);
+      setGens((all) => all.map((x) => (x.id === g.id ? { ...x, favorite: g.favorite } : x)));
+    }
+  }
+
+  async function setFavorite(ids: string[], favorite: boolean) {
+    setBusy(true);
+    const r = await runBatch(ids, (id) => api(`/api/generations/${id}`, { method: "PATCH", body: jsonBody({ favorite }) }));
+    setBusy(false);
+    const ok = new Set(r.done);
+    setGens((all) => all.map((g) => (ok.has(g.id) ? { ...g, favorite: +favorite } : g)));
+    report(r, favorite ? "marcado como favorito" : "quitado de favoritos", favorite ? "marcados como favoritos" : "quitados de favoritos");
   }
 
   const preset = presets.find((p) => p.id === presetId) ?? null;
   const active = useMemo(() => used.find((m) => m.id === modifierId), [used, modifierId]);
   const withResults = presets.filter((p) => (p.result_count ?? 0) > 0 || p.id === presetId);
-  const { shown, hasMore, more, sentinel } = usePaged(gens, `${modifierId}|${presetId}`, 40);
+  const { shown, hasMore, more, sentinel } = usePaged(gens, JSON.stringify(fl), 40);
 
   // Quita resultados de la vista (y del visor si estaba abierto en uno de ellos).
   function drop(ids: string[]) {
@@ -133,11 +178,9 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Galería</h1>
           <p className="truncate text-sm text-muted-foreground">
-            {preset
-              ? `Resultados del preset “${preset.name}”`
-              : active
-                ? `Resultados con “${active.text}”`
-                : "Filtra por preset o modificador para ver qué resultados genera."}
+            {anyFilter
+              ? `${loading ? "Buscando…" : `${gens.length}${gens.length === 200 ? "+" : ""} resultado${gens.length === 1 ? "" : "s"}`}${preset ? ` · preset “${preset.name}”` : ""}${active ? ` · “${active.text}”` : ""}${fl.source ? " · con esa referencia" : ""}${fl.fav ? " · favoritos" : ""}`
+              : "Busca o filtra por preset, imagen de referencia o modificador."}
           </p>
         </div>
         <SelectToggle sel={sel} disabled={loading || gens.length === 0} />
@@ -145,12 +188,43 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
 
       <AdSlot slot={AD_SLOTS.gallery} className="min-h-[90px]" />
 
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1 basis-60">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar en prompts y modificadores"
+            aria-label="Buscar resultados"
+            className="h-10 pr-9 pl-9"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Borrar búsqueda"
+              onClick={() => setSearch("")}
+              className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+        <Chip active={fl.fav} aria-pressed={fl.fav} onClick={() => filter({ fav: !fl.fav })} className="h-10">
+          <Heart className={cn("size-4", fl.fav && "fill-current")} /> Favoritos
+        </Chip>
+        {anyFilter && (
+          <Button variant="ghost" className="h-10" onClick={clearFilters}>
+            <X /> Limpiar filtros
+          </Button>
+        )}
+      </div>
+
       {withResults.length > 0 && (
         <section className="space-y-1.5">
           <h2 className="text-xs font-semibold text-muted-foreground uppercase">Presets</h2>
           <ChipRow>
             {withResults.map((p) => (
-              <Chip key={p.id} active={presetId === p.id} onClick={() => filter({ preset: presetId === p.id ? null : p.id })} className="max-w-60 pl-1">
+              <Chip key={p.id} active={presetId === p.id} aria-pressed={presetId === p.id} onClick={() => filter({ preset: presetId === p.id ? null : p.id })} className="max-w-60 pl-1">
                 {p.results?.[0] || p.ref_file ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={thumbUrl(p.results?.[0]?.file ?? p.ref_file!)} alt="" loading="lazy" className="size-6 shrink-0 rounded-full object-cover" />
@@ -165,15 +239,40 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
         </section>
       )}
 
+      {sources.length > 0 && (
+        <section className="space-y-1.5">
+          <h2 className="text-xs font-semibold text-muted-foreground uppercase">Imagen de referencia</h2>
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+            {sources.slice(0, 80).map((r) => {
+              const on = source === r.file;
+              return (
+                <button
+                  key={r.file}
+                  type="button"
+                  aria-pressed={on}
+                  title={`${r.uses} resultado${r.uses === 1 ? "" : "s"} con esta referencia`}
+                  onClick={() => filter({ source: on ? null : r.file })}
+                  className={cn(
+                    "relative size-14 shrink-0 overflow-hidden rounded-xl border-2 bg-muted transition",
+                    on ? "border-primary ring-2 ring-primary/40" : "border-transparent opacity-80 hover:opacity-100",
+                  )}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={thumbUrl(r.file)} alt="" loading="lazy" className="size-full object-cover" />
+                  <span className="absolute right-0.5 bottom-0.5 rounded bg-black/70 px-1 text-[10px] leading-4 text-white">{r.uses}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {used.length > 0 && (
         <section className="space-y-1.5">
           <h2 className="text-xs font-semibold text-muted-foreground uppercase">Modificadores</h2>
           <ChipRow>
-            <Chip active={!modifierId && !presetId} onClick={() => filter({})}>
-              Todas
-            </Chip>
             {used.map((m) => (
-              <Chip key={m.id} active={modifierId === m.id} onClick={() => filter({ modifier: m.id })} className="max-w-56">
+              <Chip key={m.id} active={modifierId === m.id} aria-pressed={modifierId === m.id} onClick={() => filter({ modifier: modifierId === m.id ? null : m.id })} className="max-w-56">
                 <span className="truncate">{m.text}</span>
                 <span className="text-xs opacity-70">{m.usage_count}</span>
               </Chip>
@@ -186,14 +285,14 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
         {loading && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="aspect-[4/5] rounded-2xl" />)}
         {!loading && gens.length === 0 && (
           <p className="col-span-full py-16 text-center text-sm text-muted-foreground">
-            {presetId ? "Este preset no tiene resultados." : "Aún no hay resultados. Genera tu primera imagen en el Studio."}
+            {anyFilter ? "Ningún resultado coincide con estos filtros." : "Aún no hay resultados. Genera tu primera imagen en el Studio."}
           </p>
         )}
         {!loading &&
           shown.map((g) => {
             const picked = sel.ids.has(g.id);
             return (
-              <div key={g.id} className="relative">
+              <div key={g.id} className="group relative">
                 <button
                   type="button"
                   onClick={() => (sel.on ? sel.toggle(g.id) : setOpenId(g.id))}
@@ -219,8 +318,9 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
                       {g.status === "error" ? "Falló" : "Procesando"}
                     </span>
                   )}
-                  {g.is_public === 1 && <Globe className="absolute right-2 bottom-2 size-4 text-white drop-shadow" aria-label="Público" />}
+                  {g.is_public === 1 && <Globe className="absolute bottom-2 left-2 size-4 text-white drop-shadow" aria-label="Público" />}
                 </button>
+                {g.result_file && !sel.on && <FavoriteButton on={!!g.favorite} onClick={() => toggleFavorite(g)} />}
                 {sel.on && (
                   <span className="absolute top-2 left-2 flex rounded-md bg-black/60 p-1">
                     <SelectBox checked={picked} onChange={() => sel.toggle(g.id)} label="Seleccionar resultado" />
@@ -256,6 +356,12 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
             <Unlink /> Quitar del preset
           </Button>
         )}
+        <Button size="sm" variant="outline" disabled={busy || !ids.length} onClick={() => setFavorite(ids, true)}>
+          <Heart /> Favoritos
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy || !ids.length} onClick={() => setFavorite(ids, false)}>
+          <HeartOff /> Quitar favoritos
+        </Button>
         <Button size="sm" variant="outline" disabled={busy || !ids.length} onClick={() => setPublic(ids, true)}>
           <Globe /> Públicos
         </Button>
@@ -273,6 +379,7 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
         onOpenChange={setOpenId}
         onDelete={remove}
         presets={presets}
+        onFavorite={toggleFavorite}
         onApplyPreset={(p) => router.push(`/studio?preset=${p.id}`)}
         applyPresetLabel="Usar en Studio"
         onSavePreset={async (x, name, mode) => {
@@ -303,7 +410,9 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
           }
         }}
         onModifierClick={(id) => {
-          filter({ modifier: id });
+          // Ver todos los resultados de ese modificador: reemplaza los demás filtros.
+          setSearch("");
+          filter({ preset: null, modifier: id, source: null, fav: false, q: "" });
           setOpenId(null);
         }}
         modifierHint="Toca uno para ver todos sus resultados."

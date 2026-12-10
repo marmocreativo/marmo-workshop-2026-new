@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Coins, Images, LayoutDashboard, ShieldBan, Users } from "lucide-react";
+import { Coins, Images, LayoutDashboard, ShieldBan, Tags, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -10,6 +10,7 @@ const TABS = [
   { href: "/admin/planes", label: "Planes y tokens", icon: Coins },
   { href: "/admin/usuarios", label: "Usuarios", icon: Users },
   { href: "/admin/slider", label: "Slider del Home", icon: Images },
+  { href: "/admin/etiquetas", label: "Etiquetas de presets", icon: Tags },
   { href: "/admin/filtros", label: "Filtros de análisis", icon: ShieldBan },
 ];
 

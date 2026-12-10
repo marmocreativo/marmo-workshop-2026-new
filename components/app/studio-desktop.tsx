@@ -37,6 +37,7 @@ export function StudioDesktop({ s }: { s: StudioState }) {
         onVisibility={s.setVisibility}
         presets={s.presets}
         onApplyPreset={s.applyPresetInMode}
+        onFavorite={s.toggleFavorite}
         banner={s.tour.step === "result" ? RESULT_HINT : undefined}
       />
     </div>

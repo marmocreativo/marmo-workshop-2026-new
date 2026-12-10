@@ -6,14 +6,38 @@ import type { Generation } from "@/lib/types";
 type Row = Omit<Generation, "modifiers"> & { mod_key?: string | null };
 
 const COLS =
-  "g.id,g.model,g.kind,g.free_text,g.prompt,g.source_file,g.source_deleted_at,g.is_public,g.source_public,g.aspect_ratio,g.cost_usd,g.tokens_spent,g.result_file,g.status,g.error,g.preset_id,g.mode,g.created_at";
+  "g.id,g.model,g.kind,g.free_text,g.prompt,g.source_file,g.source_deleted_at,g.is_public,g.source_public,g.aspect_ratio,g.cost_usd,g.tokens_spent,g.result_file,g.status,g.error,g.preset_id,g.mode,g.favorite,g.created_at";
 
-// Resultados del usuario. ?modifierId= los que usaron ese modificador; ?presetId= los de ese preset.
+// Resultados del usuario (los 200 más recientes que cumplan todos los filtros, combinables):
+// ?presetId= los de ese preset · ?modifierId= los que usaron ese modificador · ?source= los hechos con esa referencia
+// ?favorite=1 solo favoritos · ?q= texto en el prompt, el prompt manual o los modificadores.
 export const GET = handle(async (req: Request) => {
   const user = await authed();
   const sp = new URL(req.url).searchParams;
   const modifierId = sp.get("modifierId");
   const presetId = sp.get("presetId");
+  const source = sp.get("source");
+  const favorite = sp.get("favorite") === "1";
+  const q = (sp.get("q") ?? "").trim().slice(0, 100);
+
+  const where = ["g.user_id=?"];
+  const args: string[] = [user.id];
+  if (modifierId) {
+    where.push("g.id IN (SELECT generation_id FROM generation_modifiers WHERE modifier_id=?)");
+    args.push(modifierId);
+  }
+  if (source) {
+    where.push("g.source_file=?");
+    args.push(source);
+  }
+  if (favorite) where.push("g.favorite=1");
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+    where.push(
+      "(g.prompt LIKE ? ESCAPE '\\' OR IFNULL(g.free_text,'') LIKE ? ESCAPE '\\' OR g.id IN (SELECT generation_id FROM generation_modifiers WHERE text LIKE ? ESCAPE '\\'))",
+    );
+    args.push(like, like, like);
+  }
 
   let gens: Row[];
   if (presetId) {
@@ -26,18 +50,13 @@ export const GET = handle(async (req: Request) => {
     const rows = await query<Row>(
       `SELECT ${COLS}, ${MOD_KEY_SQL} AS mod_key
        FROM generations g
-       WHERE g.user_id=? AND (g.preset_id=? OR g.preset_id IS NULL)
+       WHERE ${where.join(" AND ")} AND (g.preset_id=? OR g.preset_id IS NULL)
        ORDER BY g.created_at DESC`,
-      [user.id, presetId],
+      [...args, presetId],
     );
     gens = rows.filter((g) => belongsToPreset(g, key)).slice(0, 200);
   } else {
-    gens = await query<Row>(
-      `SELECT ${COLS} FROM generations g
-       WHERE g.user_id=? ${modifierId ? "AND g.id IN (SELECT generation_id FROM generation_modifiers WHERE modifier_id=?)" : ""}
-       ORDER BY g.created_at DESC LIMIT 200`,
-      modifierId ? [user.id, modifierId] : [user.id],
-    );
+    gens = await query<Row>(`SELECT ${COLS} FROM generations g WHERE ${where.join(" AND ")} ORDER BY g.created_at DESC LIMIT 200`, args);
   }
 
   const mods = gens.length

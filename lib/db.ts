@@ -95,8 +95,14 @@ const MIGRATIONS = [
   "ALTER TABLE users ADD COLUMN free_unlocked INTEGER NOT NULL DEFAULT 0",
   // Slider del Home: imágenes de escritorio (las anteriores) o del slider secundario que solo se ve en móvil.
   "ALTER TABLE hero_images ADD COLUMN device TEXT NOT NULL DEFAULT 'desktop'",
+  // Preset copiado de la comunidad: id del original (el original ya no se muestra en la biblioteca de quien lo copió).
+  "ALTER TABLE presets ADD COLUMN source_id TEXT",
+  // Etiquetas del preset (ids de preset_tags, JSON). Las etiquetas las define el administrador por modo.
+  "ALTER TABLE presets ADD COLUMN tag_ids TEXT",
+  "CREATE TABLE IF NOT EXISTS preset_tags(id TEXT PRIMARY KEY, mode TEXT NOT NULL, name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0)",
+  "ALTER TABLE generations ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0",
 ];
-const DB_VERSION = 21; // súbelo al agregar migraciones para que el servidor en caliente las aplique
+const DB_VERSION = 22; // súbelo al agregar migraciones para que el servidor en caliente las aplique
 
 const g = globalThis as unknown as { __db?: Client; __dbReady?: Promise<unknown>; __dbVer?: number };
 
@@ -111,6 +117,7 @@ async function client(): Promise<Client> {
     g.__dbVer = DB_VERSION;
     g.__dbReady = db.executeMultiple(SCHEMA).then(async () => {
       for (const sql of MIGRATIONS) await db.execute(sql).catch(() => {});
+      await seedPresetTags(db);
     });
   }
   await g.__dbReady;
@@ -138,3 +145,16 @@ export async function batch(stmts: { sql: string; args?: InValue[] }[]) {
 }
 
 export const uid = () => crypto.randomUUID();
+
+// Etiquetas iniciales de presets (solo si la tabla está vacía; después las administra el admin).
+async function seedPresetTags(db: Client) {
+  const rs = await db.execute("SELECT COUNT(*) AS n FROM preset_tags").catch(() => null);
+  if (!rs || Number(rs.rows[0]?.[0] ?? 0) > 0) return;
+  const { DEFAULT_PRESET_TAGS } = await import("./preset-tags");
+  await db.batch(
+    Object.entries(DEFAULT_PRESET_TAGS).flatMap(([mode, names]) =>
+      names.map((name, i) => ({ sql: "INSERT INTO preset_tags(id,mode,name,sort) VALUES(?,?,?,?)", args: [crypto.randomUUID(), mode, name, i] })),
+    ),
+    "write",
+  );
+}

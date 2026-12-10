@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Globe, Lock, Recycle, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Globe, Heart, Lock, Recycle, Trash2 } from "lucide-react";
 import { confirmAction, toast } from "@/lib/alerts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -44,6 +44,8 @@ type Props = {
   onApplyPreset?: (p: Preset) => void;
   /** Texto del botón para aplicar el preset. */
   applyPresetLabel?: string;
+  /** Marca o desmarca el resultado como favorito. */
+  onFavorite?: (g: Generation) => void;
 };
 
 /** Preset con el que se hizo el resultado: el ligado o, si no tiene liga, el que tenga sus mismos modificadores y texto. */
@@ -153,6 +155,7 @@ export function GenerationLightbox({
   presets,
   onApplyPreset,
   applyPresetLabel = "Aplicar",
+  onFavorite,
 }: Props) {
   const index = items.findIndex((g) => g.id === openId);
   const g = index >= 0 ? items[index] : null;
@@ -229,13 +232,28 @@ export function GenerationLightbox({
             </div>
 
             <div className="flex min-w-0 flex-col gap-4 lg:max-h-[78dvh] lg:overflow-y-auto lg:pr-1">
-              <div>
-                <DialogTitle className="text-lg">{modelLabel(g.model)}</DialogTitle>
-                <DialogDescription>
-                  {new Date(g.created_at).toLocaleString("es-MX")}
-                  {g.aspect_ratio && ` · Proporción ${g.aspect_ratio === "auto" ? "automática" : g.aspect_ratio}`}
-                  {g.tokens_spent ? ` · ${g.tokens_spent} tokens` : ""}
-                </DialogDescription>
+              <div className="flex items-start justify-between gap-3 pr-8">
+                <div className="min-w-0">
+                  <DialogTitle className="text-lg">{modelLabel(g.model)}</DialogTitle>
+                  <DialogDescription>
+                    {new Date(g.created_at).toLocaleString("es-MX")}
+                    {g.aspect_ratio && ` · Proporción ${g.aspect_ratio === "auto" ? "automática" : g.aspect_ratio}`}
+                    {g.tokens_spent ? ` · ${g.tokens_spent} tokens` : ""}
+                  </DialogDescription>
+                </div>
+                {onFavorite && !readOnly && g.result_file && (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className={cn("shrink-0 rounded-full", g.favorite && "border-rose-500/60 bg-rose-500/10")}
+                    aria-pressed={!!g.favorite}
+                    aria-label={g.favorite ? "Quitar de favoritos" : "Marcar como favorito"}
+                    title={g.favorite ? "Quitar de favoritos" : "Marcar como favorito"}
+                    onClick={() => onFavorite(g)}
+                  >
+                    <Heart className={cn(g.favorite && "fill-rose-500 text-rose-500")} />
+                  </Button>
+                )}
               </div>
 
               {g.source_file && (

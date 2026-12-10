@@ -17,7 +17,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, fileUrl, resizeImage } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { MODES, type StudioMode } from "@/lib/modes";
-import type { Category, Modifier, Preset } from "@/lib/types";
+import { tagsForMode } from "@/lib/preset-tags";
+import type { Category, Modifier, Preset, PresetTag } from "@/lib/types";
+import { TagPicker } from "./preset-filter";
 import { CategorySelect } from "./category-select";
 import { ModifierEditor } from "./modifier-editor";
 
@@ -27,6 +29,8 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   categories: Category[];
   modifiers: Modifier[];
+  /** Etiquetas definidas por el admin (se ofrecen las del modo del preset). */
+  tags?: PresetTag[];
   onSaved: () => void | Promise<void>;
 };
 
@@ -73,9 +77,11 @@ function PresetForm({
   onOpenChange,
   categories,
   modifiers,
+  tags = [],
   onSaved,
 }: Props & { preset: Preset }) {
   const [name, setName] = useState(preset.name);
+  const [tagIds, setTagIds] = useState<string[]>(preset.tag_ids ?? []);
   const [freeText, setFreeText] = useState(preset.free_text ?? "");
   const [instructions, setInstructions] = useState(preset.instructions ?? "");
   const [mode, setMode] = useState<StudioMode>(preset.mode);
@@ -100,6 +106,8 @@ function PresetForm({
     },
     [coverUrl],
   );
+
+  const modeTags = useMemo(() => tagsForMode(tags, mode), [tags, mode]);
 
   const list = useMemo(() => {
     // Los ya elegidos primero, para verlos de inmediato.
@@ -162,6 +170,8 @@ function PresetForm({
       form.set("instructions", instructions.trim());
       form.set("mode", mode);
       form.set("modifierIds", JSON.stringify([...selected]));
+      // Solo las etiquetas que existen en el modo elegido.
+      form.set("tagIds", JSON.stringify(tagIds.filter((id) => modeTags.some((c) => c.ids.includes(id)))));
       form.set("keepMaterials", JSON.stringify(keepMats));
       for (const f of newMats) form.append("materials", f);
       if (cover) form.set("image", cover);
@@ -280,6 +290,10 @@ function PresetForm({
               ))}
             </div>
             <p className="text-xs text-muted-foreground">El preset solo aparece en este modo del estudio.</p>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">Etiquetas</label>
+            <TagPicker chips={modeTags} value={tagIds} onChange={setTagIds} />
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium">Prompt manual</label>

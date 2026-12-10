@@ -3,8 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 const N = 10; // puntos del contorno de la mancha
-const DURATION = 2200; // ms de la transición
-const HOLD = 6500; // ms que se queda cada imagen
+const DURATION = 1700; // ms de la transición
+const HOLD = 3000; // ms que se queda cada imagen (corto para que el efecto de mancha se vea seguido)
 // Desde dónde brota la mancha en cada cambio (fracciones del recuadro).
 const ORIGINS: [number, number][] = [
   [0.78, 0.62],

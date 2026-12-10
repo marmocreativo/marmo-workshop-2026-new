@@ -41,6 +41,8 @@ export type Generation = {
   error: string | null;
   /** Preset aplicado al generarla (si lo hubo). "" = el usuario quitó la relación con el preset. */
   preset_id?: string | null;
+  /** 1 = marcado como favorito. */
+  favorite?: number;
   /** Modo del Studio con el que se generó. */
   mode?: string | null;
   created_at: number;
@@ -70,7 +72,14 @@ export type Preset = {
   /** Resultados más recientes hechos con el preset (miniaturas) y cuántos son en total. */
   results?: { id: string; file: string }[];
   result_count?: number;
+  /** Etiquetas (ids de PresetTag). */
+  tag_ids: string[];
+  /** Si es copia de un preset de la comunidad: id del original. */
+  source_id?: string | null;
 };
+
+/** Etiqueta de presets definida por el administrador para un modo. */
+export type PresetTag = { id: string; mode: StudioMode; name: string; sort: number };
 
 export type CommunityPreset = {
   id: string;
@@ -79,4 +88,10 @@ export type CommunityPreset = {
   free_text: string | null;
   ref_file: string | null;
   modifiers: { text: string; category: string }[];
+  tag_ids: string[];
+  /** El usuario ya tiene una copia: no se muestra en su biblioteca. */
+  saved?: boolean;
 };
+
+/** Imagen de referencia del usuario: id = una generación que la usa; deleted = en la papelera. */
+export type SourceImage = { file: string; id: string; last: number; uses: number; deleted: number };

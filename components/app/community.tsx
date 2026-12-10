@@ -38,9 +38,9 @@ export function Community() {
 
   async function savePreset(p: CommunityPreset) {
     try {
-      await api(`/api/community/presets/${p.id}/clone`, { method: "POST" });
+      const r = await api<{ existed?: boolean }>(`/api/community/presets/${p.id}/clone`, { method: "POST" });
       setSavedPresets((s) => new Set(s).add(p.id));
-      toast.success("Preset guardado en tu biblioteca");
+      toast.success(r.existed ? "Ya lo tenías en tu biblioteca" : "Preset guardado en tu biblioteca");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -205,8 +205,8 @@ export function Community() {
                 ))}
                 {preset.free_text && <li className="rounded-xl border px-3 py-2 text-sm italic">{preset.free_text}</li>}
               </ul>
-              <Button className="h-11" disabled={savedPresets.has(preset.id)} onClick={() => savePreset(preset)}>
-                <BookmarkPlus /> {savedPresets.has(preset.id) ? "Guardado" : "Guardar en mis presets"}
+              <Button className="h-11" disabled={preset.saved || savedPresets.has(preset.id)} onClick={() => savePreset(preset)}>
+                <BookmarkPlus /> {preset.saved || savedPresets.has(preset.id) ? "Ya está en tus presets" : "Guardar en mis presets"}
               </Button>
             </>
           )}
