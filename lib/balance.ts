@@ -35,7 +35,8 @@ export function useLiveBalance(initial: number) {
     const pull = async () => {
       if (document.visibilityState === "hidden") return;
       const n = await fetchBalance();
-      if (alive && n !== null) setTokens(n);
+      // Se anuncia a todos (no solo a este contador) para que el Studio y los demás se enteren del saldo consultado.
+      if (alive && n !== null) emitBalance(n);
     };
     const onSet = (e: Event) => setTokens((e as CustomEvent<number>).detail);
     window.addEventListener(SET, onSet);

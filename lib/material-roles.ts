@@ -28,3 +28,9 @@ export function roleMapOf(files: string[], roles: string[][]): string | null {
   });
   return Object.keys(map).length ? JSON.stringify(map) : null;
 }
+
+/**
+ * Rol especial (todos los modos con materiales): la imagen trae una o más personas que se agregan a la foto.
+ * No es una categoría; se guarda junto a los slugs en los roles del material.
+ */
+export const PEOPLE_ROLE = "@personas";

@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PEOPLE_ROLE } from "@/lib/material-roles";
 import type { Category } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CategoryIcon } from "./category-icon";
 
-// Estudio Pro: elige qué tomar de una imagen de referencia (su outfit, su fondo, su pose...).
+// Qué es un material: "Persona/Personas" (se agregan a la foto, en cualquier modo) o, en Estudio Pro,
+// qué tomar de la imagen de referencia (su outfit, su fondo, su pose...). Son excluyentes.
 export function ReferenceRolesDialog({
   file,
   categories,
@@ -31,19 +33,42 @@ export function ReferenceRolesDialog({
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [file]);
-  const toggle = (slug: string) => setPicked((p) => (p.includes(slug) ? p.filter((x) => x !== slug) : [...p, slug]));
+  const people = picked.includes(PEOPLE_ROLE);
+  const toggle = (slug: string) =>
+    setPicked((p) => (p.includes(slug) ? p.filter((x) => x !== slug) : [...p.filter((x) => x !== PEOPLE_ROLE), slug]));
 
   return (
     <Dialog open={!!file} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>¿Qué tomamos de esta imagen?</DialogTitle>
-          <DialogDescription>Elige uno o varios. Si no eliges nada, se usa como material libre.</DialogDescription>
+          <DialogTitle>{categories.length ? "¿Qué tomamos de esta imagen?" : "¿Qué es esta imagen?"}</DialogTitle>
+          <DialogDescription>
+            {categories.length
+              ? "Marca Persona/Personas para sumar a quien aparece en ella a tu foto, o elige qué tomar de la imagen. Si no eliges nada, se usa como material libre."
+              : "Marca Persona/Personas para sumar a quien aparece en ella a tu foto. Si no, se usa como material libre (logo, prenda, objeto)."}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {url && <img src={url} alt="Referencia" className="mx-auto aspect-square w-36 rounded-2xl object-cover" />}
           <div className="grid grid-cols-2 content-start gap-1.5">
+            <button
+              type="button"
+              aria-pressed={people}
+              onClick={() => setPicked(people ? [] : [PEOPLE_ROLE])}
+              className={cn(
+                "col-span-2 flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm transition-colors",
+                people ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              )}
+            >
+              {people ? <Check className="size-5 shrink-0" /> : <Users className="size-5 shrink-0" />}
+              <span className="min-w-0">
+                <span className="block font-medium">Persona / Personas</span>
+                <span className={cn("block text-xs", people ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                  Agrega a quien aparece en esta imagen a tu foto
+                </span>
+              </span>
+            </button>
             {categories.map((c) => {
               const on = picked.includes(c.slug);
               return (

@@ -17,12 +17,14 @@ import { GenerationLightbox } from "./generation-lightbox";
 import { SelectBox, SelectToggle, SelectionBar, useSelection } from "./selection";
 import { usePaged } from "./use-paged";
 
-type Filters = { preset: string | null; modifier: string | null; source: string | null; fav: boolean; q: string };
+/** fav: "yes" solo favoritos, "no" los que no lo son · failed: solo los que fallaron. */
+type Filters = { preset: string | null; modifier: string | null; source: string | null; fav: "yes" | "no" | null; failed: boolean; q: string };
+const NO_FILTERS: Omit<Filters, "preset" | "modifier"> = { source: null, fav: null, failed: false, q: "" };
 
 export function Gallery({ initialModifierId, initialPresetId }: { initialModifierId?: string; initialPresetId?: string }) {
-  // Filtros combinables: preset, modificador, imagen de referencia, favoritos y texto.
+  // Filtros combinables: preset, modificador, imagen de referencia, favoritos / no favoritos, fallidos y texto.
   // Con un preset elegido, sus resultados se pueden desligar de él (uno o en lote) para que ya no aparezcan.
-  const [fl, setFl] = useState<Filters>({ preset: initialPresetId ?? null, modifier: initialModifierId ?? null, source: null, fav: false, q: "" });
+  const [fl, setFl] = useState<Filters>({ preset: initialPresetId ?? null, modifier: initialModifierId ?? null, ...NO_FILTERS });
   const [search, setSearch] = useState("");
   const { preset: presetId, modifier: modifierId, source } = fl;
   const [sources, setSources] = useState<SourceImage[]>([]);
@@ -64,7 +66,8 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
     if (fl.preset) qs.set("presetId", fl.preset);
     if (fl.modifier) qs.set("modifierId", fl.modifier);
     if (fl.source) qs.set("source", fl.source);
-    if (fl.fav) qs.set("favorite", "1");
+    if (fl.fav) qs.set("favorite", fl.fav === "yes" ? "1" : "0");
+    if (fl.failed) qs.set("status", "error");
     if (fl.q) qs.set("q", fl.q);
     api<{ generations: Generation[] }>(`/api/generations?${qs}`)
       .then((r) => setGens(r.generations))
@@ -76,10 +79,19 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
     sel.stop();
     setFl((f) => ({ ...f, ...patch }));
   }
-  const anyFilter = !!(fl.preset || fl.modifier || fl.source || fl.fav || fl.q);
+  const anyFilter = !!(fl.preset || fl.modifier || fl.source || fl.fav || fl.failed || fl.q);
   function clearFilters() {
     setSearch("");
-    filter({ preset: null, modifier: null, source: null, fav: false, q: "" });
+    filter({ preset: null, modifier: null, ...NO_FILTERS });
+  }
+
+  // Con el filtro Favoritos / No favoritos, lo que deja de cumplirlo sale de la lista y de la selección, para no
+  // borrar por error un favorito recién marcado (si está abierto en el visor, se queda hasta recargar).
+  const fitsFav = (favorite: number | undefined) => fl.fav === null || (fl.fav === "yes") === !!favorite;
+  function dropUnfit(ids: Set<string>, favorite: number) {
+    if (fitsFav(favorite)) return;
+    sel.setIds((cur) => new Set([...cur].filter((id) => !ids.has(id))));
+    if (!openId || !ids.has(openId)) drop([...ids]);
   }
 
   async function toggleFavorite(g: Generation) {
@@ -87,6 +99,7 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
     setGens((all) => all.map((x) => (x.id === g.id ? { ...x, favorite: next } : x)));
     try {
       await api(`/api/generations/${g.id}`, { method: "PATCH", body: jsonBody({ favorite: !!next }) });
+      dropUnfit(new Set([g.id]), next);
     } catch (e) {
       toast.error((e as Error).message);
       setGens((all) => all.map((x) => (x.id === g.id ? { ...x, favorite: g.favorite } : x)));
@@ -99,6 +112,7 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
     setBusy(false);
     const ok = new Set(r.done);
     setGens((all) => all.map((g) => (ok.has(g.id) ? { ...g, favorite: +favorite } : g)));
+    dropUnfit(ok, +favorite);
     report(r, favorite ? "marcado como favorito" : "quitado de favoritos", favorite ? "marcados como favoritos" : "quitados de favoritos");
   }
 
@@ -179,7 +193,7 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
           <h1 className="text-2xl font-semibold tracking-tight">Galería</h1>
           <p className="truncate text-sm text-muted-foreground">
             {anyFilter
-              ? `${loading ? "Buscando…" : `${gens.length}${gens.length === 200 ? "+" : ""} resultado${gens.length === 1 ? "" : "s"}`}${preset ? ` · preset “${preset.name}”` : ""}${active ? ` · “${active.text}”` : ""}${fl.source ? " · con esa referencia" : ""}${fl.fav ? " · favoritos" : ""}`
+              ? `${loading ? "Buscando…" : `${gens.length}${gens.length === 200 ? "+" : ""} resultado${gens.length === 1 ? "" : "s"}`}${preset ? ` · preset “${preset.name}”` : ""}${active ? ` · “${active.text}”` : ""}${fl.source ? " · con esa referencia" : ""}${fl.fav === "yes" ? " · favoritos" : fl.fav === "no" ? " · no favoritos" : ""}${fl.failed ? " · fallidos" : ""}`
               : "Busca o filtra por preset, imagen de referencia o modificador."}
           </p>
         </div>
@@ -209,8 +223,14 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
             </button>
           )}
         </div>
-        <Chip active={fl.fav} aria-pressed={fl.fav} onClick={() => filter({ fav: !fl.fav })} className="h-10">
-          <Heart className={cn("size-4", fl.fav && "fill-current")} /> Favoritos
+        <Chip active={fl.fav === "yes"} aria-pressed={fl.fav === "yes"} onClick={() => filter({ fav: fl.fav === "yes" ? null : "yes", failed: false })} className="h-10">
+          <Heart className={cn("size-4", fl.fav === "yes" && "fill-current")} /> Favoritos
+        </Chip>
+        <Chip active={fl.fav === "no"} aria-pressed={fl.fav === "no"} onClick={() => filter({ fav: fl.fav === "no" ? null : "no" })} className="h-10">
+          <HeartOff className="size-4" /> No favoritos
+        </Chip>
+        <Chip active={fl.failed} aria-pressed={fl.failed} onClick={() => filter({ failed: !fl.failed, fav: fl.fav === "yes" ? null : fl.fav })} className="h-10">
+          <AlertCircle className="size-4" /> Fallidos
         </Chip>
         {anyFilter && (
           <Button variant="ghost" className="h-10" onClick={clearFilters}>
@@ -349,7 +369,7 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
         </div>
       )}
 
-      <SelectionBar sel={sel} allIds={gens.map((g) => g.id)} busy={busy}>
+      <SelectionBar sel={sel} allIds={gens.filter((g) => fitsFav(g.favorite)).map((g) => g.id)} busy={busy}>
         {busy && <Loader2 className="size-4 animate-spin self-center" />}
         {presetId && (
           <Button size="sm" variant="outline" disabled={busy || !ids.length} onClick={() => unlink(ids)}>
@@ -412,7 +432,7 @@ export function Gallery({ initialModifierId, initialPresetId }: { initialModifie
         onModifierClick={(id) => {
           // Ver todos los resultados de ese modificador: reemplaza los demás filtros.
           setSearch("");
-          filter({ preset: null, modifier: id, source: null, fav: false, q: "" });
+          filter({ preset: null, modifier: id, ...NO_FILTERS });
           setOpenId(null);
         }}
         modifierHint="Toca uno para ver todos sus resultados."

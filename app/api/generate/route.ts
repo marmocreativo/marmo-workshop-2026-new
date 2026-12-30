@@ -5,7 +5,7 @@ import { firstGenerationFree, getPricing, refundUsage, spendTokens } from "@/lib
 import { batch, query, run, uid } from "@/lib/db";
 import { extractResultUrl, getModel, resolveRatio } from "@/lib/models";
 import { getMode, isMode } from "@/lib/modes";
-import { parseRoleList } from "@/lib/material-roles";
+import { PEOPLE_ROLE, parseRoleList } from "@/lib/material-roles";
 import { buildPrompt } from "@/lib/prompt";
 import { saveDeduped } from "@/lib/files";
 import { FREE_FIRST_MAX_TOKENS, allowedOnFree, tokensFor } from "@/lib/tokens";
@@ -54,16 +54,19 @@ export const POST = handle(async (req: Request) => {
     if (f.size > 8 * 1024 * 1024) throw new HttpError(413, "Un material es muy pesado");
   }
 
-  // Estudio Pro: qué categorías tomar de cada material (slugs → nombres de las categorías del usuario).
-  const roleSlugs = mode.id === "pro" ? parseRoleList(form.get("materialRoles"), materials.length) : [];
-  const usedSlugs = [...new Set(roleSlugs.flat())];
+  // Roles de cada material: "Persona/Personas" (cualquier modo) o, en Estudio Pro, qué categorías tomar
+  // (slugs → nombres de las categorías del usuario).
+  const roleSlugs = parseRoleList(form.get("materialRoles"), materials.length).map((r) =>
+    r.includes(PEOPLE_ROLE) ? [PEOPLE_ROLE] : mode.id === "pro" ? r : [],
+  );
+  const usedSlugs = [...new Set(roleSlugs.flat())].filter((sl) => sl !== PEOPLE_ROLE);
   const cats = usedSlugs.length
     ? await query<{ slug: string; name: string }>(
         `SELECT slug,name FROM categories WHERE user_id=? AND slug IN (${usedSlugs.map(() => "?").join(",")})`,
         [user.id, ...usedSlugs],
       )
     : [];
-  const roles = roleSlugs.map((r) => r.map((sl) => cats.find((c) => c.slug === sl)?.name).filter((x): x is string => !!x));
+  const roles = roleSlugs.map((r) => r.map((sl) => (sl === PEOPLE_ROLE ? sl : cats.find((c) => c.slug === sl)?.name)).filter((x): x is string => !!x));
 
   const ratio = resolveRatio(model, mode.ratio ? String(form.get("aspectRatio") ?? "auto") : "auto");
   const cost = model.cost(ratio).usd;

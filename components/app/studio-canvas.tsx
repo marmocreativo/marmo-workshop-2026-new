@@ -14,6 +14,7 @@ import { CategoryIcon } from "./category-icon";
 import { ModifierEditor } from "./modifier-editor";
 import { ReferenceRolesDialog } from "./reference-roles-dialog";
 import { useCompact } from "@/lib/use-compact";
+import { PEOPLE_ROLE } from "@/lib/material-roles";
 import type { StudioState } from "./use-studio";
 
 const ICON_BTN = "flex size-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur hover:bg-black/80";
@@ -25,7 +26,7 @@ const TOP = 16;
 const TOP_WITH_CORNER = 68; // deja libres los botones de los drawers (móvil)
 const OVERLAY_SAFE = 250; // alto reservado abajo para los controles
 
-// Miniatura de un material con botón para quitarlo. En Estudio Pro se toca para elegir qué tomar de ella.
+// Miniatura de un material con botón para quitarlo. Se toca para marcarla como personas (o, en Pro, elegir qué tomar de ella).
 function MaterialThumb({ file, onRemove, onEdit, roles }: { file: File; onRemove: () => void; onEdit?: () => void; roles?: string }) {
   const url = useMemo(() => URL.createObjectURL(file), [file]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
@@ -37,8 +38,8 @@ function MaterialThumb({ file, onRemove, onEdit, roles }: { file: File; onRemove
         <button
           type="button"
           onClick={onEdit}
-          title={roles ? `Toma: ${roles}` : "Elegir qué tomar de esta imagen"}
-          aria-label="Elegir qué tomar de esta imagen"
+          title={roles === "Personas" ? "Personas: se agregan a tu foto" : roles ? `Toma: ${roles}` : "¿Personas u otro material? Toca para elegir"}
+          aria-label="Elegir qué es esta imagen"
           className={cn("absolute inset-0 rounded-xl ring-2", roles ? "ring-primary" : "ring-white/40 ring-dashed")}
         >
           {roles && (
@@ -71,7 +72,7 @@ export function StudioCanvas({ s, corner }: { s: StudioState; corner?: React.Rea
   const matRef = useRef<HTMLInputElement>(null);
   const [refIdx, setRefIdx] = useState<number | null>(null); // Estudio Pro: referencia cuyo rol se está eligiendo
   const isPro = s.mode === "pro";
-  const slugName = (slug: string) => s.categories.find((c) => c.slug === slug)?.name ?? slug;
+  const slugName = (slug: string) => (slug === PEOPLE_ROLE ? "Personas" : (s.categories.find((c) => c.slug === slug)?.name ?? slug));
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [dragging, setDragging] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -379,7 +380,7 @@ export function StudioCanvas({ s, corner }: { s: StudioState; corner?: React.Rea
                   const files = [...(e.target.files ?? [])];
                   e.target.value = "";
                   await s.addMaterials(files);
-                  if (isPro && before < s.maxMaterials) setRefIdx(before); // en Pro se pregunta qué tomar de la imagen
+                  if (before < s.maxMaterials) setRefIdx(before); // se pregunta qué es la imagen (personas o, en Pro, qué tomar)
                 }}
               />
               {s.materials.map((m, i) => (
@@ -387,14 +388,14 @@ export function StudioCanvas({ s, corner }: { s: StudioState; corner?: React.Rea
                   key={i}
                   file={m}
                   onRemove={() => s.removeMaterial(i)}
-                  onEdit={isPro ? () => setRefIdx(i) : undefined}
-                  roles={isPro ? (s.materialRoles[i] ?? []).map(slugName).join(", ") : undefined}
+                  onEdit={() => setRefIdx(i)}
+                  roles={(s.materialRoles[i] ?? []).filter((r) => isPro || r === PEOPLE_ROLE).map(slugName).join(", ")}
                 />
               ))}
               {s.maxMaterials > 0 && s.materials.length < s.maxMaterials && (
                 <button
                   type="button"
-                  title={isPro ? "Agregar imagen de referencia (outfit, fondo, pose...)" : "Agregar material (logo, prenda, fondo...)"}
+                  title={isPro ? "Agregar imagen de referencia (personas, outfit, fondo, pose...)" : "Agregar material (personas, logo, prenda, fondo...)"}
                   aria-label={isPro ? "Agregar referencia" : "Agregar material"}
                   onClick={() => matRef.current?.click()}
                   className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
@@ -448,7 +449,7 @@ export function StudioCanvas({ s, corner }: { s: StudioState; corner?: React.Rea
       <ReferenceRolesDialog
         key={refIdx ?? -1}
         file={refIdx !== null ? (s.materials[refIdx] ?? null) : null}
-        categories={s.modeCategories}
+        categories={isPro ? s.modeCategories : []}
         value={refIdx !== null ? (s.materialRoles[refIdx] ?? []) : []}
         onSave={(slugs) => refIdx !== null && s.setMaterialRoles(refIdx, slugs)}
         onOpenChange={(o) => !o && setRefIdx(null)}

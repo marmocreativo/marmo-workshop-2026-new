@@ -10,14 +10,16 @@ const COLS =
 
 // Resultados del usuario (los 200 más recientes que cumplan todos los filtros, combinables):
 // ?presetId= los de ese preset · ?modifierId= los que usaron ese modificador · ?source= los hechos con esa referencia
-// ?favorite=1 solo favoritos · ?q= texto en el prompt, el prompt manual o los modificadores.
+// ?favorite=1 solo favoritos · ?favorite=0 los que no son favoritos (sin los que siguen en proceso)
+// ?status=error solo los fallidos · ?q= texto en el prompt, el prompt manual o los modificadores.
 export const GET = handle(async (req: Request) => {
   const user = await authed();
   const sp = new URL(req.url).searchParams;
   const modifierId = sp.get("modifierId");
   const presetId = sp.get("presetId");
   const source = sp.get("source");
-  const favorite = sp.get("favorite") === "1";
+  const favorite = sp.get("favorite");
+  const failed = sp.get("status") === "error";
   const q = (sp.get("q") ?? "").trim().slice(0, 100);
 
   const where = ["g.user_id=?"];
@@ -30,7 +32,9 @@ export const GET = handle(async (req: Request) => {
     where.push("g.source_file=?");
     args.push(source);
   }
-  if (favorite) where.push("g.favorite=1");
+  if (favorite === "1") where.push("g.favorite=1");
+  if (favorite === "0") where.push("g.favorite=0 AND g.status<>'processing'");
+  if (failed) where.push("g.status='error'");
   if (q) {
     const like = `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
     where.push(
